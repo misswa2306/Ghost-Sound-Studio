@@ -1,7 +1,7 @@
 import { pruneExpiredData } from './src/rate-limit.mjs';
 import { createAppRuntime } from './src/app-runtime.mjs';
 
-const { app, database, service, bookingService } = await createAppRuntime();
+const { app, database, service, bookingService, config } = await createAppRuntime();
 
 const pruneTimer = setInterval(() => {
   void pruneExpiredData(database).catch((error) => console.error('Échec du nettoyage des données expirées :', error));

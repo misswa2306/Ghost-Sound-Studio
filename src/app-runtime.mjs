@@ -40,5 +40,5 @@ export async function createAppRuntime({ config = readConfig(), app: appInstance
     app: appInstance
   });
 
-  return { app, database, service, bookingService };
+  return { app, database, service, bookingService, config };
 }
