@@ -1,0 +1,27 @@
+{
+  "name": "v0dm1xx-studio",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node --watch server.mjs",
+    "db:migrate": "node scripts/migrate.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "argon2": "^0.44.0",
+    "better-sqlite3": "^12.2.0",
+    "dotenv": "^17.2.2",
+    "express": "^5.1.0",
+    "file-type": "^21.0.0",
+    "helmet": "^8.1.0",
+    "multer": "^2.0.2",
+    "pg": "^8.23.1",
+    "resend": "^6.0.0",
+    "sharp": "^0.35.6",
+    "zod": "^4.1.0"
+  }
+}

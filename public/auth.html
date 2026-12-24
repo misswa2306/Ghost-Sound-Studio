@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#17131d">
+  <title>Compte artiste | V0!DM1XX</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/auth.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="V0!DM1XX, retour à l’accueil">V<i>0</i><em>!</em>DM1XX</a>
+    <a class="back-link" href="/">Retour au studio</a>
+  </header>
+
+  <main class="auth-layout">
+    <aside class="brand-panel">
+      <p class="eyebrow">Ghost Sound Studio · Laval</p>
+      <h1>Ton son.<br><span>Ton espace.</span></h1>
+      <p class="brand-copy">Crée ton profil artiste pour préparer tes prochaines sessions avec V0!DM1XX.</p>
+      <div class="brand-mark" aria-hidden="true"><span>V0!</span><b>DM1XX</b></div>
+      <p class="brand-footer">REC · MIX · MASTER</p>
+    </aside>
+
+    <section class="auth-panel" aria-labelledby="panel-title">
+      <div class="panel-heading">
+        <p class="eyebrow">Ghost Sound Studio · Compte</p>
+        <h2 id="panel-title">Connexion</h2>
+        <p class="panel-subtitle" id="panel-subtitle">Connecte-toi à ton espace artiste.</p>
+      </div>
+
+      <div class="step-track" id="step-track" aria-label="Étapes du compte" hidden>
+        <span class="step-dot is-current" data-step-indicator="account"><b>01</b><span>Compte</span></span>
+        <span class="step-line"></span>
+        <span class="step-dot" data-step-indicator="verify"><b>02</b><span>Vérification</span></span>
+        <span class="step-line"></span>
+        <span class="step-dot" data-step-indicator="profile"><b>03</b><span>Profil</span></span>
+      </div>
+
+      <p class="notice" id="auth-notice" role="status" aria-live="polite" hidden></p>
+
+      <section id="account-step" class="form-step">
+        <form id="login-form" class="auth-form" novalidate>
+          <label for="login-email">Adresse e-mail</label>
+          <input id="login-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+          <label for="login-password">Mot de passe</label>
+          <div class="password-control">
+            <input id="login-password" name="password" type="password" autocomplete="current-password" maxlength="128" required>
+            <button class="password-toggle" type="button" aria-label="Afficher le mot de passe" aria-pressed="false" aria-controls="login-password">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+          <button class="action-button" type="submit">Se connecter <span aria-hidden="true">→</span></button>
+        </form>
+        <a class="auth-alt-link" id="create-account-link" href="/auth?mode=register">Pas encore de compte ? Créer un compte</a>
+
+        <form id="register-form" class="auth-form" hidden novalidate>
+          <label for="register-email">Adresse e-mail</label>
+          <input id="register-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+          <label for="register-password">Mot de passe <span class="field-hint">6 caractères minimum</span></label>
+          <div class="password-control">
+            <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>
+            <button class="password-toggle" type="button" aria-label="Afficher le mot de passe" aria-pressed="false" aria-controls="register-password">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+          <label for="register-confirm-password">Confirmer le mot de passe</label>
+          <div class="password-control">
+            <input id="register-confirm-password" name="confirmPassword" type="password" autocomplete="new-password" maxlength="128" aria-describedby="password-match-error" required>
+            <button class="password-toggle" type="button" aria-label="Afficher le mot de passe" aria-pressed="false" aria-controls="register-confirm-password">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+          <p class="field-error" id="password-match-error" role="alert" hidden>Les mots de passe ne correspondent pas.</p>
+          <button class="action-button" type="submit">Créer mon compte <span aria-hidden="true">→</span></button>
+        </form>
+        <a class="auth-alt-link" id="login-link" href="/auth?mode=login" hidden>Déjà un compte ? Se connecter</a>
+      </section>
+
+      <section id="verify-step" class="form-step" hidden>
+        <div class="step-copy">
+          <span class="step-icon" aria-hidden="true">✳</span>
+          <h3>Vérifie ton e-mail</h3>
+          <p>Entre le code à 6 chiffres envoyé à <strong id="verify-email-label"></strong>.</p>
+        </div>
+        <form id="otp-form" class="auth-form" novalidate>
+          <div class="otp-fields" role="group" aria-label="Code de vérification à 6 chiffres">
+            <input aria-label="Chiffre 1 sur 6" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="1" required>
+            <input aria-label="Chiffre 2 sur 6" inputmode="numeric" pattern="[0-9]*" maxlength="1" required>
+            <input aria-label="Chiffre 3 sur 6" inputmode="numeric" pattern="[0-9]*" maxlength="1" required>
+            <input aria-label="Chiffre 4 sur 6" inputmode="numeric" pattern="[0-9]*" maxlength="1" required>
+            <input aria-label="Chiffre 5 sur 6" inputmode="numeric" pattern="[0-9]*" maxlength="1" required>
+            <input aria-label="Chiffre 6 sur 6" inputmode="numeric" pattern="[0-9]*" maxlength="1" required>
+          </div>
+          <p class="timer-line">Expiration du code : <strong id="otp-expiry-timer">10:00</strong></p>
+          <button class="action-button" type="submit">Vérifier le code <span aria-hidden="true">→</span></button>
+        </form>
+        <div class="resend-row">
+          <span>Tu n’as rien reçu ?</span>
+          <button id="resend-otp" class="text-button" type="button">Renvoyer le code <span id="resend-countdown"></span></button>
+        </div>
+        <button id="change-email" class="back-button" type="button">← Changer d’adresse</button>
+      </section>
+
+      <section id="profile-step" class="form-step" hidden>
+        <div class="step-copy">
+          <span class="step-icon" aria-hidden="true">✳</span>
+          <h3>Configure ton profil</h3>
+          <p>Quelques infos pour préparer tes sessions au studio.</p>
+        </div>
+        <form id="profile-form" class="auth-form" novalidate>
+          <div class="field-pair">
+            <div>
+              <label for="display-name">Ton nom ou pseudo</label>
+              <input id="display-name" name="displayName" autocomplete="nickname" maxlength="80" required>
+            </div>
+            <div>
+              <label for="artist-name">Nom d’artiste</label>
+              <input id="artist-name" name="artistName" autocomplete="organization-title" maxlength="80" required>
+            </div>
+          </div>
+          <div class="profile-phone">
+            <label for="phone">Téléphone <span class="field-hint">Optionnel</span></label>
+            <input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="40">
+          </div>
+
+          <fieldset class="avatar-fieldset">
+            <legend>Choisis ton avatar</legend>
+            <div class="avatar-picker">
+              <label class="avatar-upload" id="avatar-upload-label" for="avatar-file">
+                <img id="avatar-preview" src="/avatars/orbit.svg" alt="Aperçu de l’avatar sélectionné">
+                <span class="avatar-upload-badge" aria-hidden="true">+</span>
+                <input id="avatar-file" name="avatar" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Importer une photo depuis la galerie">
+              </label>
+              <div class="avatar-options" role="group" aria-label="Avatars proposés">
+                <label class="avatar-option" title="Orbit"><input type="radio" name="avatarChoice" value="orbit" aria-label="Orbit" checked><img src="/avatars/orbit.svg" alt=""></label>
+                <label class="avatar-option" title="Wave"><input type="radio" name="avatarChoice" value="wave" aria-label="Wave"><img src="/avatars/wave.svg" alt=""></label>
+                <label class="avatar-option" title="Star"><input type="radio" name="avatarChoice" value="star" aria-label="Star"><img src="/avatars/star.svg" alt=""></label>
+                <label class="avatar-option" title="Mic"><input type="radio" name="avatarChoice" value="mic" aria-label="Mic"><img src="/avatars/mic.svg" alt=""></label>
+                <label class="avatar-option" title="Spark"><input type="radio" name="avatarChoice" value="spark" aria-label="Spark"><img src="/avatars/spark.svg" alt=""></label>
+              </div>
+            </div>
+            <p class="avatar-help">Appuie sur + pour importer une image PNG, JPG ou WEBP (5 Mo max.).</p>
+          </fieldset>
+
+          <fieldset class="preference-fieldset">
+            <legend>Qu’est-ce que tu veux préparer ? <span class="field-hint">Optionnel</span></legend>
+            <label class="check-option"><input type="checkbox" name="preferences" value="rec_mix_master"><span>Rec + Mix + Master</span></label>
+            <label class="check-option"><input type="checkbox" name="preferences" value="remote_mix"><span>Mix à distance</span></label>
+          </fieldset>
+
+          <button class="action-button" type="submit" id="profile-submit">Terminer mon profil <span aria-hidden="true">→</span></button>
+          <button class="back-button" type="button" id="profile-edit-cancel" hidden>Annuler les modifications</button>
+        </form>
+      </section>
+
+      <p class="security-note" id="security-note" hidden><span aria-hidden="true">●</span> Ton profil et tes réservations restent liés à ton compte.</p>
+    </section>
+  </main>
+  <script src="/auth.js" defer></script>
+</body>
+</html>

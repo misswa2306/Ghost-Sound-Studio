@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17131d">
+  <title>Administration · Ghost Sound Studio</title>
+  <link rel="stylesheet" href="/admin.css">
+  <script src="/admin.js" defer></script>
+</head>
+<body>
+  <header class="admin-header">
+    <a class="admin-brand" href="/">V0!DM1XX <span>GHOST SOUND STUDIO</span></a>
+    <a class="admin-home" href="/">Retour au site</a>
+  </header>
+  <main class="admin-main">
+    <p class="eyebrow">Espace sécurisé</p>
+    <h1>Gestion des réservations</h1>
+    <p class="intro">Demandes clients et suivi des sessions.</p>
+
+    <section class="stats" aria-label="Statistiques des réservations">
+      <article class="stat"><span>En attente</span><strong id="stat-pending">—</strong></article>
+      <article class="stat"><span>Confirmées</span><strong id="stat-confirmed">—</strong></article>
+      <article class="stat"><span>Revenus confirmés</span><strong id="stat-revenue">—</strong></article>
+    </section>
+
+    <section class="booking-section" aria-labelledby="bookings-title">
+      <div class="section-heading">
+        <div><p class="eyebrow">Demandes</p><h2 id="bookings-title">Toutes les réservations</h2></div>
+        <button class="button secondary" id="refresh" type="button">Actualiser</button>
+      </div>
+      <p class="notice" id="notice" role="status" hidden></p>
+      <div class="filters">
+        <label>Type
+          <select id="filter-type">
+            <option value="">Tout</option>
+            <option value="studio">Studio</option>
+            <option value="remote_mix">Mix à distance</option>
+          </select>
+        </label>
+        <label>Statut
+          <select id="filter-status">
+            <option value="">Tout</option>
+            <option value="pending">En attente</option>
+            <option value="confirmed">Confirmée</option>
+            <option value="rejected">Refusée</option>
+            <option value="cancelled">Annulée</option>
+            <option value="completed">Terminée</option>
+          </select>
+        </label>
+      </div>
+      <div class="booking-list" id="booking-list" aria-live="polite"></div>
+    </section>
+  </main>
+</body>
+</html>

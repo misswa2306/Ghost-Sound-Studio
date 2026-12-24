@@ -1,0 +1,42 @@
+:root { color-scheme: dark; --background: #17131d; --magenta: #a52c78; --lime: #8bcb36; --text: #ede8f2; --muted: #beb6c9; font-family: Manrope, system-ui, sans-serif; }
+*, *::before, *::after { box-sizing: border-box; }
+* { margin: 0; }
+body { min-width: 320px; min-height: 100vh; padding: 0 24px 48px; background-color: var(--background); background-image: linear-gradient(#ffffff08 1px, transparent 1px), linear-gradient(90deg, #ffffff08 1px, transparent 1px); background-size: 72px 72px; color: var(--text); font-size: 15px; line-height: 1.6; }
+a { color: inherit; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
+[hidden] { display: none !important; }
+.page-header { display: flex; width: min(1120px, 100%); min-height: 76px; align-items: center; justify-content: space-between; gap: 1rem; margin: 0 auto; }
+.brand { color: #fff; font: 800 1rem/1 Unbounded, system-ui, sans-serif; text-decoration: none; white-space: nowrap; }
+.brand i { color: #f9dcef; font-style: normal; }
+.brand em { color: var(--lime); font-style: normal; }
+.back-link { color: #d7d0de; font-size: .82rem; font-weight: 700; text-decoration: none; }
+.back-link:hover { color: var(--lime); }
+.sessions-page { width: min(820px, 100%); margin: clamp(24px, 6vh, 64px) auto; }
+.sessions-panel { padding: clamp(22px, 5vw, 48px); border: 1px solid #ffffff1b; border-radius: 30px; background: linear-gradient(155deg, #28242dee, #1c1822f5); box-shadow: 0 28px 90px #07050b55; }
+.eyebrow { color: var(--lime); font-size: .7rem; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; }
+h1 { margin-top: .5rem; font: 800 clamp(1.35rem, 3vw, 1.9rem)/1.25 Unbounded, system-ui, sans-serif; }
+.page-message, .operation-message { margin-top: 1rem; color: var(--muted); font-size: .82rem; }
+.page-message.is-error, .operation-message.is-error { color: #ffd9eb; }
+.session-group { margin-top: 1.4rem; }
+.session-group h2 { margin-bottom: .65rem; color: #f0b5da; font: 700 .9rem/1.4 Unbounded, system-ui, sans-serif; }
+.empty-message { margin: .55rem 0; color: var(--muted); font-size: .78rem; }
+.booking-list { display: grid; gap: .75rem; }
+.booking-card { display: grid; gap: .5rem; padding: 1rem; border: 1px solid #ffffff20; border-radius: 16px; background: #141119aa; }
+.booking-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
+.booking-heading h3 { color: #fff; font-size: .9rem; }
+.booking-details { display: grid; gap: .15rem; color: var(--muted); font-size: .76rem; }
+.status-badge { width: fit-content; padding: .25rem .55rem; border: 1px solid #ffffff20; border-radius: 999px; background: #ffffff0a; color: var(--text); font-size: .65rem; font-weight: 800; }
+.status-badge.status-pending { border-color: #e6b74b66; color: #f3d37e; }
+.status-badge.status-confirmed { border-color: #8bcb3666; color: #b8e77a; }
+.status-badge.status-rejected, .status-badge.status-cancelled { border-color: #db5d9866; color: #ff9ecb; }
+.status-badge.status-completed { border-color: #73bfc966; color: #9cdeeb; }
+.booking-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; margin-top: .25rem; }
+.calendar-link { color: #efc4e0; font-size: .72rem; font-weight: 700; }
+.calendar-link:hover { color: var(--lime); }
+.cancel-button { min-height: 36px; padding: .45rem .8rem; border: 1px solid #db5d9866; border-radius: 10px; background: #a52c781b; color: #ffd9eb; cursor: pointer; font-size: .72rem; font-weight: 800; }
+.cancel-button:hover { border-color: #db5d98; background: #a52c7833; }
+.cancel-button:disabled { cursor: wait; opacity: .65; }
+.empty-cta { margin-top: 1.25rem; }
+.primary-link { display: inline-flex; min-height: 46px; align-items: center; justify-content: space-between; gap: 1rem; padding: .7rem 1rem; border: 1px solid #e05ba8; border-radius: 13px; background: linear-gradient(120deg, #a52c78, #c23888); color: #fff; font: 700 .7rem/1.3 Unbounded, system-ui, sans-serif; text-decoration: none; }
+.primary-link span { color: var(--lime); font-size: 1.1rem; }
+@media (max-width: 520px) { body { padding: 0 12px 32px; } .page-header { min-height: 64px; } .sessions-page { margin-top: 18px; } .sessions-panel { padding: 20px 16px; border-radius: 22px; } .brand { font-size: .85rem; } .back-link { font-size: .72rem; } }
