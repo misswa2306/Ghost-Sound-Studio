@@ -12,6 +12,7 @@
     "test": "node --test"
   },
   "dependencies": {
+    "@vercel/connect": "^3.0.8",
     "argon2": "^0.44.0",
     "better-sqlite3": "^12.2.0",
     "dotenv": "^17.2.2",
