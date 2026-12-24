@@ -18,9 +18,10 @@ export function createApp({
   authPagePath,
   adminPagePath,
   profilePagePath,
-  sessionsPagePath
+  sessionsPagePath,
+  app: appInstance = express()
 }) {
-  const app = express();
+  const app = appInstance;
   app.set('trust proxy', config.trustProxy ? 1 : false);
   app.use(helmet({
     contentSecurityPolicy: {

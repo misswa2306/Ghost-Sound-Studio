@@ -1,0 +1,22 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "src/app.mjs": {
+      "includeFiles": "**/*.html"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/admin.html",
+      "destination": "/admin"
+    },
+    {
+      "source": "/profil.html",
+      "destination": "/profil"
+    },
+    {
+      "source": "/mes-sessions.html",
+      "destination": "/mes-sessions"
+    }
+  ]
+}

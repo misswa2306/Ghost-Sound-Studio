@@ -1,5 +1,4 @@
 import 'dotenv/config';
-import Database from 'better-sqlite3';
 import { Pool, types } from 'pg';
 import { mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -166,6 +165,7 @@ export async function openDatabase(config = readConfig(), createDatabase = creat
   const databasePath = resolveProjectPath(config.DATABASE_PATH);
   mkdirSync(path.dirname(databasePath), { recursive: true });
 
+  const { default: Database } = await import('better-sqlite3');
   const nativeDatabase = new Database(databasePath);
   nativeDatabase.pragma('journal_mode = WAL');
   nativeDatabase.pragma('foreign_keys = ON');
