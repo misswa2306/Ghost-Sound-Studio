@@ -6,7 +6,7 @@ import { ZodError } from 'zod';
 import { EmailDeliveryError, HttpError } from './errors.mjs';
 
 const SESSION_COOKIE = 'gss_session';
-const faviconFiles = ['favicon.svg', 'favicon-16.png', 'favicon-32.png', 'favicon-48.png', 'apple-touch-icon.png'];
+const faviconFiles = ['favicon.svg', 'favicon-16.png', 'favicon-32.png', 'favicon-48.png', 'apple-touch-icon.png', 'favicon-logo-source.png'];
 
 export function createApp({
   service,

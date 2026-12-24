@@ -46,6 +46,10 @@ test('admin routes and page return 401 to guests and 403 to regular users', asyn
 
   const homepage = await fetch(`${baseUrl}/`);
   const homepageHtml = await homepage.text();
+  assert.match(homepageHtml, /property="og:image" content="https:\/\/ghost-sound-studio\.vercel\.app\/favicon-logo-source\.png"/);
+  const socialImage = await fetch(`${baseUrl}/favicon-logo-source.png`);
+  assert.equal(socialImage.status, 200);
+  assert.match(socialImage.headers.get('content-type'), /image\/png/);
   assert.match(homepageHtml, /href="\/auth\?mode=login"[^>]*data-login-link/);
   assert.match(homepageHtml, /data-account-menu hidden/);
   assert.doesNotMatch(homepageHtml, /preview@example\.com/);
