@@ -39,9 +39,5 @@ export async function enforceRateLimit(database, secret, scope, identifier, maxi
 export async function pruneExpiredData(database) {
   const now = Date.now();
   await database.run('DELETE FROM auth_rate_limits WHERE window_started_at < ?', now - 24 * 60 * 60 * 1000);
-  await database.run('DELETE FROM email_otps WHERE expires_at < ? OR used_at < ?',
-    now - 24 * 60 * 60 * 1000,
-    now - 24 * 60 * 60 * 1000
-  );
   await database.run('DELETE FROM sessions WHERE expires_at < ?', now);
 }

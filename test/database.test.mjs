@@ -120,12 +120,14 @@ test('runs explicit PostgreSQL migrations through DATABASE_URL_UNPOOLED', async 
   });
 
   assert.equal(migrationConnectionString, config.DATABASE_URL_UNPOOLED);
-  assert.equal(appliedVersions.size, 3);
-  assert.equal(migrationSql.length, 3);
+  assert.equal(appliedVersions.size, 4);
+  assert.equal(migrationSql.length, 4);
   assert.match(migrationSql[0], /CREATE TABLE IF NOT EXISTS users/);
-  assert.match(migrationSql[0], /email_otps/);
+  assert.doesNotMatch(migrationSql[0], /email_otps/);
   assert.match(migrationSql[1], /CREATE TABLE IF NOT EXISTS bookings/);
   assert.match(migrationSql[2], /booking_status_logs/);
+  assert.match(migrationSql[3], /UPDATE users SET email_verified = 1/);
+  assert.match(migrationSql[3], /DROP TABLE IF EXISTS email_otps/);
 });
 
 test('refuses PostgreSQL migrations through a pooled connection', async () => {

@@ -20,13 +20,9 @@ const elements = {
   passwordMatchError: $('#password-match-error'),
   createLink: $('#create-account-link'),
   loginLink: $('#login-link'),
-  verify: $('#verify-step'),
   profile: $('#profile-step'),
   notice: $('#auth-notice'),
   security: $('#security-note'),
-  otpInputs: [...document.querySelectorAll('.otp-fields input')],
-  resend: $('#resend-otp'),
-  verifyButton: $('#otp-form button[type="submit"]'),
   loginButton: $('#login-form button[type="submit"]'),
   registerButton: $('#register-form button[type="submit"]'),
   profileButton: $('#profile-form button[type="submit"]'),
@@ -42,11 +38,7 @@ const authReturn = continueToBooking
 elements.createLink.href = `/auth?mode=register${authReturn}`;
 elements.loginLink.href = `/auth?mode=login${authReturn}`;
 
-let registerEmail = sessionStorage.getItem('gss-register-email') ?? '';
-let otpExpiry = Number(sessionStorage.getItem('gss-otp-expiry') ?? 0);
-let resendAvailableAt = Number(sessionStorage.getItem('gss-otp-resend-at') ?? 0);
 let previewUrl = '';
-let timerId = 0;
 let registrationSubmitAttempted = false;
 
 async function api(url, options = {}) {
@@ -103,14 +95,13 @@ function setBusy(button, busy, label) {
 
 function hideAllScreens() {
   elements.account.hidden = true;
-  elements.verify.hidden = true;
   elements.profile.hidden = true;
   elements.security.hidden = true;
   elements.track.hidden = true;
 }
 
 function updateStepTrack(step) {
-  const order = ['account', 'verify', 'profile'];
+  const order = ['account', 'profile'];
   const activeIndex = order.indexOf(step);
   document.querySelectorAll('[data-step-indicator]').forEach((indicator) => {
     const index = order.indexOf(indicator.dataset.stepIndicator);
@@ -133,11 +124,6 @@ function setRegisterStep(step) {
     elements.register.hidden = false;
     elements.createLink.hidden = true;
     elements.loginLink.hidden = false;
-  } else if (step === 'verify') {
-    elements.verify.hidden = false;
-    elements.loginLink.hidden = true;
-    $('#verify-email-label').textContent = registerEmail;
-    startTimers();
   } else {
     elements.profile.hidden = false;
     elements.loginLink.hidden = true;
@@ -172,38 +158,8 @@ function showProfileEdit(user) {
   setNotice();
 }
 
-function startTimers() {
-  window.clearInterval(timerId);
-  const update = () => {
-    const now = Date.now();
-    const expiresIn = Math.max(0, otpExpiry - now);
-    const resendIn = Math.max(0, resendAvailableAt - now);
-    const minutes = String(Math.floor(expiresIn / 60_000)).padStart(2, '0');
-    const seconds = String(Math.floor((expiresIn % 60_000) / 1000)).padStart(2, '0');
-    $('#otp-expiry-timer').textContent = `${minutes}:${seconds}`;
-    elements.resend.disabled = resendIn > 0;
-    $('#resend-countdown').textContent = resendIn > 0 ? `(${Math.ceil(resendIn / 1000)} s)` : '';
-    elements.verifyButton.disabled = expiresIn <= 0;
-  };
-  update();
-  timerId = window.setInterval(update, 1000);
-}
-
-function setOtpTimers() {
-  otpExpiry = Date.now() + 10 * 60 * 1000;
-  resendAvailableAt = Date.now() + 60 * 1000;
-  sessionStorage.setItem('gss-otp-expiry', String(otpExpiry));
-  sessionStorage.setItem('gss-otp-resend-at', String(resendAvailableAt));
-}
-
 function clearRegistrationState() {
-  registerEmail = '';
-  otpExpiry = 0;
-  resendAvailableAt = 0;
-  sessionStorage.removeItem('gss-register-email');
   sessionStorage.removeItem('gss-register-step');
-  sessionStorage.removeItem('gss-otp-expiry');
-  sessionStorage.removeItem('gss-otp-resend-at');
 }
 
 document.querySelectorAll('.password-toggle').forEach((toggle) => {
@@ -265,104 +221,22 @@ elements.register.addEventListener('submit', async (event) => {
   setBusy(elements.registerButton, true, 'Création…');
   try {
     const form = new FormData(elements.register);
-    registerEmail = String(form.get('email')).trim().toLowerCase();
     await api('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({
-        email: registerEmail,
+        email: String(form.get('email')).trim().toLowerCase(),
         password: form.get('password'),
         confirmPassword: form.get('confirmPassword')
       })
     });
-    sessionStorage.setItem('gss-register-email', registerEmail);
-    sessionStorage.setItem('gss-register-step', 'verify');
-    setOtpTimers();
-    setRegisterStep('verify');
-    setNotice('Si cette adresse peut recevoir un code, tu le recevras sous peu.');
-    elements.otpInputs[0].focus();
-  } catch (error) {
-    setNotice(error.message, true);
-  } finally {
-    setBusy(elements.registerButton, false);
-  }
-});
-
-elements.otpInputs.forEach((input, index) => {
-  input.addEventListener('input', () => {
-    input.value = input.value.replace(/\D/g, '').slice(-1);
-    if (input.value && index < elements.otpInputs.length - 1) {
-      elements.otpInputs[index + 1].focus();
-    }
-  });
-  input.addEventListener('keydown', (event) => {
-    if (event.key === 'Backspace' && !input.value && index > 0) {
-      elements.otpInputs[index - 1].focus();
-    }
-  });
-  input.addEventListener('paste', (event) => {
-    const pasted = event.clipboardData?.getData('text')?.replace(/\D/g, '').slice(0, 6);
-    if (!pasted) return;
-    event.preventDefault();
-    elements.otpInputs.forEach((field, fieldIndex) => {
-      field.value = pasted[fieldIndex] ?? '';
-    });
-    elements.otpInputs[Math.min(pasted.length, 5)].focus();
-  });
-});
-
-$('#otp-form').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const code = elements.otpInputs.map((input) => input.value).join('');
-  if (code.length !== 6) {
-    setNotice('Entre les 6 chiffres du code.', true);
-    return;
-  }
-  setNotice();
-  setBusy(elements.verifyButton, true, 'Vérification…');
-  try {
-    await api('/api/auth/verify-otp', {
-      method: 'POST',
-      body: JSON.stringify({ email: registerEmail, code })
-    });
     sessionStorage.setItem('gss-register-step', 'profile');
-    window.clearInterval(timerId);
     setRegisterStep('profile');
     $('#display-name').focus();
   } catch (error) {
     setNotice(error.message, true);
   } finally {
-    setBusy(elements.verifyButton, false);
+    setBusy(elements.registerButton, false);
   }
-});
-
-elements.resend.addEventListener('click', async () => {
-  setNotice();
-  elements.resend.disabled = true;
-  try {
-    await api('/api/auth/resend-otp', {
-      method: 'POST',
-      body: JSON.stringify({ email: registerEmail })
-    });
-    setOtpTimers();
-    startTimers();
-    setNotice('Si cette adresse peut recevoir un code, un nouveau code est en route.');
-  } catch (error) {
-    if (error.retryAfter) {
-      resendAvailableAt = Date.now() + error.retryAfter * 1000;
-      sessionStorage.setItem('gss-otp-resend-at', String(resendAvailableAt));
-      startTimers();
-    } else {
-      elements.resend.disabled = false;
-    }
-    setNotice(error.message, true);
-  }
-});
-
-$('#change-email').addEventListener('click', () => {
-  clearRegistrationState();
-  window.clearInterval(timerId);
-  elements.register.reset();
-  setRegisterStep('account');
 });
 
 const avatarFile = $('#avatar-file');
@@ -506,13 +380,7 @@ async function initialize() {
     return;
   }
 
-  const savedStep = sessionStorage.getItem('gss-register-step');
-  if (!registerEmail) {
-    clearRegistrationState();
-    setRegisterStep('account');
-    return;
-  }
-  if (savedStep === 'profile') {
+  if (sessionStorage.getItem('gss-register-step') === 'profile') {
     try {
       const result = await api('/api/auth/me');
       if (getAuthenticatedUser(result)) {
@@ -526,7 +394,7 @@ async function initialize() {
     setRegisterStep('account');
     return;
   }
-  setRegisterStep(savedStep === 'verify' ? 'verify' : 'account');
+  setRegisterStep('account');
 }
 
 initialize();

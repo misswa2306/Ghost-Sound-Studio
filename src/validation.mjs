@@ -20,15 +20,6 @@ export const loginSchema = z.object({
   password: z.string().min(1).max(128)
 }).strict();
 
-export const verifyOtpSchema = z.object({
-  email: emailSchema,
-  code: z.string().regex(/^\d{6}$/, 'Le code doit contenir exactement 6 chiffres.')
-}).strict();
-
-export const resendOtpSchema = z.object({
-  email: emailSchema
-}).strict();
-
 const preferenceSchema = z.preprocess((value) => {
   if (typeof value !== 'string') return value ?? [];
   try {

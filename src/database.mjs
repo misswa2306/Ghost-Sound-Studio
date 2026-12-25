@@ -6,7 +6,12 @@ import { fileURLToPath } from 'node:url';
 import { readConfig } from './config.mjs';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const postgresMigrations = ['001-auth.sql', '002-bookings.sql', '003-booking-workflow.sql'];
+const postgresMigrations = [
+  '001-auth.sql',
+  '002-bookings.sql',
+  '003-booking-workflow.sql',
+  '004-remove-email-verification-codes.sql'
+];
 
 export function resolveProjectPath(inputPath) {
   return path.isAbsolute(inputPath) ? inputPath : path.resolve(projectRoot, inputPath);
@@ -181,6 +186,13 @@ export async function openDatabase(config = readConfig(), createDatabase = creat
       nativeDatabase.exec(readFileSync(workflowMigration, 'utf8'));
     }).immediate();
   }
+  const verificationCodesMigration = path.join(
+    projectRoot,
+    'db',
+    'migrations',
+    '004-remove-email-verification-codes.sql'
+  );
+  nativeDatabase.exec(readFileSync(verificationCodesMigration, 'utf8'));
   return createSqliteDatabase(nativeDatabase);
 }
 

@@ -1,7 +1,6 @@
 import path from 'node:path';
 import { AuthService } from './auth-service.mjs';
 import { BookingService } from './booking-service.mjs';
-import { createBookingStatusMailer, createMailer } from './mailer.mjs';
 import { openDatabase, projectRoot, resolveProjectPath } from './database.mjs';
 import { readConfig } from './config.mjs';
 import { createApp } from './http-app.mjs';
@@ -12,20 +11,10 @@ export async function createAppRuntime({ config = readConfig(), app: appInstance
   const service = new AuthService({
     database,
     secret: config.AUTH_SECRET,
-    sendOtpEmail: createMailer(config.RESEND_API_KEY, config.RESEND_FROM_EMAIL, {
-      devOtpConsole: config.devOtpConsole
-    }),
     uploadsRoot,
     adminEmails: config.adminEmails
   });
-  const bookingService = new BookingService({
-    database,
-    sendBookingStatusEmail: createBookingStatusMailer(
-      config.RESEND_API_KEY,
-      config.RESEND_FROM_EMAIL,
-      { devEmailConsole: !config.RESEND_API_KEY }
-    )
-  });
+  const bookingService = new BookingService({ database });
   const app = createApp({
     service,
     bookingService,

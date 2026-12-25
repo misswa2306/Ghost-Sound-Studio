@@ -11,7 +11,7 @@ import { createSqliteDatabase } from '../src/database.mjs';
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const migrationsRoot = path.join(projectRoot, 'db', 'migrations');
 
-async function createFixture({ sendBookingStatusEmail } = {}) {
+async function createFixture() {
   const uploadsRoot = await mkdtemp(path.join(os.tmpdir(), 'gss-booking-test-'));
   const nativeDatabase = new Database(':memory:');
   nativeDatabase.pragma('foreign_keys = ON');
@@ -29,7 +29,7 @@ async function createFixture({ sendBookingStatusEmail } = {}) {
 
   return {
     database,
-    service: new BookingService({ database, uploadsRoot, sendBookingStatusEmail }),
+    service: new BookingService({ database }),
     uploadsRoot,
     userIds,
     async cleanup() {
@@ -284,24 +284,14 @@ test('admin filters and statistics use persisted booking data', async () => {
   }
 });
 
-test('status notification failures are logged without undoing the admin update', async () => {
-  const fixture = await createFixture({
-    sendBookingStatusEmail: async () => {
-      throw new Error('test email failure');
-    }
-  });
-  const originalError = console.error;
-  const loggedErrors = [];
-  console.error = (...values) => loggedErrors.push(values);
+test('booking status updates persist without an email delivery integration', async () => {
+  const fixture = await createFixture();
   try {
     const booking = await fixture.service.createRemoteMixBooking(fixture.userIds[0], { notes: '' });
     const updated = await fixture.service.updateBookingStatus(booking.id, fixture.userIds[1], { status: 'confirmed' });
     assert.equal(updated.status, 'confirmed');
-    await new Promise((resolve) => setImmediate(resolve));
     assert.equal((await fixture.service.listUserBookings(fixture.userIds[0]))[0].status, 'confirmed');
-    assert.match(loggedErrors[0][0], /Échec de notification/);
   } finally {
-    console.error = originalError;
     await fixture.cleanup();
   }
 });

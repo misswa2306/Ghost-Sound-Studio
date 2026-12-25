@@ -229,26 +229,8 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .step-copy h3 { font: 800 1.08rem/1.4 Unbounded, system-ui, sans-serif; }
 .step-copy p { margin-top: .45rem; color: var(--muted); font-size: .82rem; overflow-wrap: anywhere; }
 .step-copy strong { color: #f2cbe4; }
-.otp-fields { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(5px, 1.4vw, 10px); }
-.otp-fields input {
-  width: 100%;
-  min-width: 0;
-  height: clamp(42px, 11vw, 54px);
-  padding: 0;
-  border: 1px solid #ffffff2a;
-  border-radius: 12px;
-  background: #141119;
-  color: #fff;
-  font: 800 clamp(1.05rem, 5vw, 1.45rem)/1 Unbounded, system-ui, sans-serif;
-  text-align: center;
-}
-.otp-fields input:focus { border-color: var(--lime); }
-.timer-line { color: #bdb5c8; font-size: .75rem; text-align: center; }
-.timer-line strong { color: var(--lime); font-variant-numeric: tabular-nums; }
-.resend-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .35rem .5rem; margin-top: 1.2rem; color: #aaa1b5; font-size: .73rem; }
-.text-button, .back-button { padding: .35rem .1rem; border: 0; background: transparent; color: #f0b5da; cursor: pointer; font-size: .74rem; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
-.text-button:hover, .back-button:hover { color: var(--lime); }
-.text-button:disabled { color: #908799; cursor: not-allowed; text-decoration: none; }
+.back-button { padding: .35rem .1rem; border: 0; background: transparent; color: #f0b5da; cursor: pointer; font-size: .74rem; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+.back-button:hover { color: var(--lime); }
 .back-button { display: block; margin: .8rem auto 0; color: #bdb5c8; font-size: .7rem; }
 
 .field-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
@@ -347,8 +329,6 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   .avatar-upload { width: 52px; height: 52px; }
   .avatar-options { gap: .25rem; }
   .avatar-option { border-radius: 50%; }
-  .otp-fields { gap: 5px; }
-  .otp-fields input { border-radius: 9px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }

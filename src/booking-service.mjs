@@ -140,9 +140,8 @@ function createIcs(booking) {
 }
 
 export class BookingService {
-  constructor({ database, sendBookingStatusEmail = async () => {} }) {
+  constructor({ database }) {
     this.database = database;
-    this.sendBookingStatusEmail = sendBookingStatusEmail;
   }
 
   async createStudioBooking(userId, input) {
@@ -295,9 +294,7 @@ export class BookingService {
     const result = await this.database.transaction(async (transaction) => {
       const lockClause = transaction.dialect === 'postgres' ? ' FOR UPDATE' : '';
       const booking = await transaction.get(`
-        SELECT bookings.*, users.email
-        FROM bookings JOIN users ON users.id = bookings.user_id
-        WHERE bookings.id = ?
+        SELECT * FROM bookings WHERE id = ?
         ${lockClause}
       `, bookingId);
       if (!booking) throw new HttpError(404, 'booking_not_found', 'Réservation introuvable.');
@@ -313,15 +310,9 @@ export class BookingService {
       `, randomUUID(), bookingId, adminUserId, booking.status, status, changedAt);
       return {
         booking: await transaction.get('SELECT * FROM bookings WHERE id = ?', bookingId),
-        email: booking.email,
         oldStatus: booking.status
       };
     });
-    if (status === 'confirmed' || status === 'rejected') {
-      void Promise.resolve()
-        .then(() => this.sendBookingStatusEmail(result.email, publicBooking(result.booking), status))
-        .catch((error) => console.error('Échec de notification du statut de réservation :', error));
-    }
     return { ...publicBooking(result.booking), oldStatus: result.oldStatus };
   }
 

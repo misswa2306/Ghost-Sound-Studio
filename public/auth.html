@@ -37,9 +37,7 @@
       <div class="step-track" id="step-track" aria-label="Étapes du compte" hidden>
         <span class="step-dot is-current" data-step-indicator="account"><b>01</b><span>Compte</span></span>
         <span class="step-line"></span>
-        <span class="step-dot" data-step-indicator="verify"><b>02</b><span>Vérification</span></span>
-        <span class="step-line"></span>
-        <span class="step-dot" data-step-indicator="profile"><b>03</b><span>Profil</span></span>
+        <span class="step-dot" data-step-indicator="profile"><b>02</b><span>Profil</span></span>
       </div>
 
       <p class="notice" id="auth-notice" role="status" aria-live="polite" hidden></p>
@@ -80,31 +78,6 @@
           <button class="action-button" type="submit">Créer mon compte <span aria-hidden="true">→</span></button>
         </form>
         <a class="auth-alt-link" id="login-link" href="/auth?mode=login" hidden>Déjà un compte ? Se connecter</a>
-      </section>
-
-      <section id="verify-step" class="form-step" hidden>
-        <div class="step-copy">
-          <span class="step-icon" aria-hidden="true">✳</span>
-          <h3>Vérifie ton e-mail</h3>
-          <p>Entre le code à 6 chiffres envoyé à <strong id="verify-email-label"></strong>.</p>
-        </div>
-        <form id="otp-form" class="auth-form" novalidate>
-          <div class="otp-fields" role="group" aria-label="Code de vérification à 6 chiffres">
-            <input aria-label="Chiffre 1 sur 6" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="1" required>
-            <input aria-label="Chiffre 2 sur 6" inputmode="numeric" pattern="[0-9]*" maxlength="1" required>
-            <input aria-label="Chiffre 3 sur 6" inputmode="numeric" pattern="[0-9]*" maxlength="1" required>
-            <input aria-label="Chiffre 4 sur 6" inputmode="numeric" pattern="[0-9]*" maxlength="1" required>
-            <input aria-label="Chiffre 5 sur 6" inputmode="numeric" pattern="[0-9]*" maxlength="1" required>
-            <input aria-label="Chiffre 6 sur 6" inputmode="numeric" pattern="[0-9]*" maxlength="1" required>
-          </div>
-          <p class="timer-line">Expiration du code : <strong id="otp-expiry-timer">10:00</strong></p>
-          <button class="action-button" type="submit">Vérifier le code <span aria-hidden="true">→</span></button>
-        </form>
-        <div class="resend-row">
-          <span>Tu n’as rien reçu ?</span>
-          <button id="resend-otp" class="text-button" type="button">Renvoyer le code <span id="resend-countdown"></span></button>
-        </div>
-        <button id="change-email" class="back-button" type="button">← Changer d’adresse</button>
       </section>
 
       <section id="profile-step" class="form-step" hidden>

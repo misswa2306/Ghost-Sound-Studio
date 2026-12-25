@@ -7,10 +7,3 @@ export class HttpError extends Error {
     this.details = details;
   }
 }
-
-export class EmailDeliveryError extends Error {
-  constructor() {
-    super('Email delivery failed.');
-    this.name = 'EmailDeliveryError';
-  }
-}

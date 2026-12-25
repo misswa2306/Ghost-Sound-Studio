@@ -5,10 +5,114 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
+import argon2 from 'argon2';
 import { AuthService } from '../src/auth-service.mjs';
 import { createSqliteDatabase } from '../src/database.mjs';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+async function createAuthFixture({ adminEmails = [] } = {}) {
+  const uploadsRoot = await mkdtemp(path.join(os.tmpdir(), 'gss-auth-test-'));
+  const nativeDatabase = new Database(':memory:');
+  nativeDatabase.pragma('foreign_keys = ON');
+  const database = createSqliteDatabase(nativeDatabase);
+  await database.exec(await readFile(path.join(projectRoot, 'db', 'migrations', '001-auth.sql'), 'utf8'));
+  return {
+    database,
+    service: new AuthService({
+      database,
+      secret: 'test-secret-for-authentication-123456',
+      uploadsRoot,
+      adminEmails
+    }),
+    async cleanup() {
+      await database.close();
+      await rm(uploadsRoot, { recursive: true, force: true });
+    }
+  };
+}
+
+test('registers a verified account and creates an authenticated session immediately', async () => {
+  const fixture = await createAuthFixture();
+  try {
+    const result = await fixture.service.register({
+      email: 'NewArtist@example.com',
+      password: 'secure-password',
+      confirmPassword: 'secure-password'
+    }, '127.0.0.1');
+
+    assert.equal(result.ok, true);
+    assert.equal(result.user.email, 'newartist@example.com');
+    assert.equal(result.user.emailVerified, true);
+    assert.ok(result.sessionToken);
+    assert.equal((await fixture.service.getSession(result.sessionToken)).id, result.user.id);
+  } finally {
+    await fixture.cleanup();
+  }
+});
+
+test('prevents self-registration with an allowlisted admin email', async () => {
+  const fixture = await createAuthFixture({ adminEmails: ['admin@example.com'] });
+  try {
+    await assert.rejects(
+      () => fixture.service.register({
+        email: 'admin@example.com',
+        password: 'secure-password',
+        confirmPassword: 'secure-password'
+      }, '127.0.0.1'),
+      { code: 'admin_registration_restricted' }
+    );
+  } finally {
+    await fixture.cleanup();
+  }
+});
+
+test('allows login for legacy accounts that were not verified by the removed email flow', async () => {
+  const fixture = await createAuthFixture();
+  try {
+    const passwordHash = await argon2.hash('secure-password', { type: argon2.argon2id });
+    await fixture.database.run(`
+      INSERT INTO users (id, email, password_hash, email_verified, created_at)
+      VALUES ('legacy-artist', 'legacy@example.com', ?, 0, ?)
+    `, passwordHash, Date.now());
+
+    const result = await fixture.service.login({
+      email: 'legacy@example.com',
+      password: 'secure-password'
+    }, '127.0.0.1');
+
+    assert.equal(result.user.emailVerified, false);
+    assert.equal((await fixture.service.getSession(result.sessionToken)).id, 'legacy-artist');
+  } finally {
+    await fixture.cleanup();
+  }
+});
+
+test('migration verifies existing users and removes the old verification-code table', async () => {
+  const fixture = await createAuthFixture();
+  try {
+    await fixture.database.exec(`
+      CREATE TABLE email_otps (id TEXT PRIMARY KEY);
+      INSERT INTO users (id, email, password_hash, email_verified, created_at)
+      VALUES ('legacy-artist', 'legacy@example.com', 'test-hash', 0, 1);
+    `);
+    await fixture.database.exec(await readFile(
+      path.join(projectRoot, 'db', 'migrations', '004-remove-email-verification-codes.sql'),
+      'utf8'
+    ));
+
+    assert.equal(
+      (await fixture.database.get('SELECT email_verified FROM users WHERE id = ?', 'legacy-artist')).email_verified,
+      1
+    );
+    assert.equal(
+      await fixture.database.get("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'email_otps'"),
+      undefined
+    );
+  } finally {
+    await fixture.cleanup();
+  }
+});
 
 test('updates an existing artist profile name, phone, preferences, and avatar choice', async () => {
   const uploadsRoot = await mkdtemp(path.join(os.tmpdir(), 'gss-profile-test-'));
@@ -24,7 +128,6 @@ test('updates an existing artist profile name, phone, preferences, and avatar ch
     const service = new AuthService({
       database,
       secret: 'test-secret-for-profile-updates-123456',
-      sendOtpEmail: async () => {},
       uploadsRoot
     });
 

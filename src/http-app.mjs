@@ -3,7 +3,7 @@ import helmet from 'helmet';
 import multer from 'multer';
 import path from 'node:path';
 import { ZodError } from 'zod';
-import { EmailDeliveryError, HttpError } from './errors.mjs';
+import { HttpError } from './errors.mjs';
 
 const SESSION_COOKIE = 'gss_session';
 const faviconFiles = ['favicon.svg', 'favicon-16.png', 'favicon-32.png', 'favicon-48.png', 'apple-touch-icon.png', 'favicon-logo-source.png'];
@@ -115,10 +115,7 @@ export function createApp({
   }
 
   app.post('/api/auth/register', async (request, response) => {
-    response.json(await service.register(request.body, request.ip ?? 'unknown'));
-  });
-  app.post('/api/auth/verify-otp', async (request, response) => {
-    const result = await service.verifyOtp(request.body, request.ip ?? 'unknown');
+    const result = await service.register(request.body, request.ip ?? 'unknown');
     response.cookie(SESSION_COOKIE, result.sessionToken, {
       httpOnly: true,
       secure: config.isProduction,
@@ -127,9 +124,6 @@ export function createApp({
       maxAge: 30 * 24 * 60 * 60 * 1000
     });
     response.json({ ok: result.ok, user: result.user });
-  });
-  app.post('/api/auth/resend-otp', async (request, response) => {
-    response.json(await service.resendOtp(request.body, request.ip ?? 'unknown'));
   });
   app.post('/api/auth/login', async (request, response) => {
     const result = await service.login(request.body, request.ip ?? 'unknown');
@@ -228,8 +222,6 @@ export function createApp({
     } else if (error instanceof multer.MulterError) {
       const status = error.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
       httpError = new HttpError(status, 'invalid_upload', 'La photo est invalide ou dépasse 5 Mo.');
-    } else if (error instanceof EmailDeliveryError) {
-      httpError = new HttpError(503, 'email_unavailable', 'Le courriel de vérification n’a pas pu être envoyé. Réessaie plus tard.');
     } else if (!(error instanceof HttpError)) {
       console.error('Erreur serveur non prévue :', error);
       httpError = new HttpError(500, 'internal_error', 'Une erreur est survenue. Réessaie plus tard.');

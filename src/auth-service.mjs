@@ -3,19 +3,14 @@ import { randomBytes } from 'node:crypto';
 import { DEFAULT_AVATARS, deleteUploadedAvatar, saveAvatarUpload } from './avatar-storage.mjs';
 import { HttpError } from './errors.mjs';
 import { enforceRateLimit } from './rate-limit.mjs';
-import { createId, createOtp, hashOtp, hashSessionToken, otpMatches } from './security.mjs';
+import { createId, hashSessionToken } from './security.mjs';
 import {
   loginSchema,
   profileSchema,
-  registerSchema,
-  resendOtpSchema,
-  verifyOtpSchema
+  registerSchema
 } from './validation.mjs';
 
-const OTP_LIFETIME_MS = 10 * 60 * 1000;
-const OTP_RESEND_COOLDOWN_MS = 60 * 1000;
 const SESSION_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
-const MAX_OTP_ATTEMPTS = 5;
 
 function publicUser(row, adminEmails) {
   if (!row) return null;
@@ -47,10 +42,9 @@ async function createSession(database, userId) {
 }
 
 export class AuthService {
-  constructor({ database, secret, sendOtpEmail, uploadsRoot, adminEmails = [] }) {
+  constructor({ database, secret, uploadsRoot, adminEmails = [] }) {
     this.database = database;
     this.secret = secret;
-    this.sendOtpEmail = sendOtpEmail;
     this.uploadsRoot = uploadsRoot;
     this.adminEmails = new Set(adminEmails.map((email) => email.toLowerCase()));
   }
@@ -61,92 +55,33 @@ export class AuthService {
     await enforceRateLimit(this.database, this.secret, 'register-ip', ipAddress, 10, 60 * 60 * 1000);
 
     if (await this.database.get('SELECT 1 FROM users WHERE email = ?', email)) {
-      return { ok: true };
+      throw new HttpError(409, 'email_in_use', 'Un compte existe déjà avec cette adresse e-mail.');
+    }
+    if (this.adminEmails.has(email)) {
+      throw new HttpError(403, 'admin_registration_restricted', 'Cette adresse doit être configurée par un administrateur.');
     }
 
     const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
-    const code = createOtp();
     const now = Date.now();
-    const created = await this.database.transaction(async (transaction) => {
+    const { user, sessionToken } = await this.database.transaction(async (transaction) => {
       const insert = await transaction.run(`
         INSERT INTO users (id, email, password_hash, email_verified, created_at)
-        VALUES (?, ?, ?, 0, ?)
+        VALUES (?, ?, ?, 1, ?)
         ON CONFLICT(email) DO NOTHING
       `, createId(), email, passwordHash, now);
-      if (!insert.changes) return false;
-      await this.insertOtp(email, code, now, transaction);
-      return true;
-    });
-
-    if (!created) return { ok: true };
-    await this.sendOtpEmail(email, code);
-    return { ok: true };
-  }
-
-  async verifyOtp(input, ipAddress) {
-    const { email, code } = verifyOtpSchema.parse(input);
-    await enforceRateLimit(this.database, this.secret, 'verify-ip', ipAddress, 20, 15 * 60 * 1000);
-
-    const otp = await this.database.get(`
-      SELECT id, code_hash, expires_at, attempts, used_at
-      FROM email_otps
-      WHERE email = ?
-      ORDER BY created_at DESC
-      LIMIT 1
-    `, email);
-
-    if (!otp || otp.used_at || otp.expires_at <= Date.now() || otp.attempts >= MAX_OTP_ATTEMPTS) {
-      throw new HttpError(400, 'invalid_code', 'Le code est invalide ou expiré.');
-    }
-
-    if (!otpMatches(email, code, otp.code_hash, this.secret)) {
-      await this.database.run('UPDATE email_otps SET attempts = attempts + 1 WHERE id = ?', otp.id);
-      throw new HttpError(400, 'invalid_code', 'Le code est invalide ou expiré.');
-    }
-
-    const user = await this.database.transaction(async (transaction) => {
-      const currentOtp = await transaction.get(`
-        SELECT used_at, expires_at, attempts FROM email_otps WHERE id = ?
-      `, otp.id);
-      if (!currentOtp || currentOtp.used_at || currentOtp.expires_at <= Date.now() || currentOtp.attempts >= MAX_OTP_ATTEMPTS) {
-        throw new HttpError(400, 'invalid_code', 'Le code est invalide ou expiré.');
+      if (!insert.changes) {
+        throw new HttpError(409, 'email_in_use', 'Un compte existe déjà avec cette adresse e-mail.');
       }
-
-      await transaction.run('UPDATE email_otps SET used_at = ? WHERE id = ?', Date.now(), otp.id);
-      await transaction.run('UPDATE users SET email_verified = 1 WHERE email = ?', email);
-      return transaction.get('SELECT * FROM users WHERE email = ?', email);
+      const user = await transaction.get('SELECT * FROM users WHERE email = ?', email);
+      const sessionToken = await createSession(transaction, user.id);
+      return { user, sessionToken };
     });
 
     return {
       ok: true,
-      sessionToken: await createSession(this.database, user.id),
+      sessionToken,
       user: publicUser(user, this.adminEmails)
     };
-  }
-
-  async resendOtp(input, ipAddress) {
-    const { email } = resendOtpSchema.parse(input);
-    await enforceRateLimit(this.database, this.secret, 'resend-ip', ipAddress, 10, 60 * 60 * 1000);
-    await enforceRateLimit(this.database, this.secret, 'resend-email', email, 5, 60 * 60 * 1000);
-
-    const user = await this.database.get('SELECT email_verified FROM users WHERE email = ?', email);
-    if (!user || user.email_verified) return { ok: true };
-
-    const latestOtp = await this.database.get(`
-      SELECT created_at FROM email_otps WHERE email = ? ORDER BY created_at DESC LIMIT 1
-    `, email);
-    const retryAfter = latestOtp
-      ? Math.ceil((latestOtp.created_at + OTP_RESEND_COOLDOWN_MS - Date.now()) / 1000)
-      : 0;
-    if (retryAfter > 0) {
-      throw new HttpError(429, 'resend_cooldown', 'Attends avant de demander un autre code.', { retryAfter });
-    }
-
-    const code = createOtp();
-    const now = Date.now();
-    await this.insertOtp(email, code, now);
-    await this.sendOtpEmail(email, code);
-    return { ok: true };
   }
 
   async login(input, ipAddress) {
@@ -157,10 +92,6 @@ export class AuthService {
     if (!user || !(await argon2.verify(user.password_hash, password))) {
       throw new HttpError(401, 'invalid_credentials', 'Adresse e-mail ou mot de passe invalide.');
     }
-    if (!user.email_verified) {
-      throw new HttpError(403, 'email_not_verified', 'Vérifie ton adresse e-mail avant de te connecter.');
-    }
-
     return {
       ok: true,
       sessionToken: await createSession(this.database, user.id),
@@ -223,12 +154,6 @@ export class AuthService {
     };
   }
 
-  insertOtp(email, code, now, database = this.database) {
-    return database.run(`
-      INSERT INTO email_otps (id, email, code_hash, expires_at, attempts, created_at)
-      VALUES (?, ?, ?, ?, 0, ?)
-    `, createId(), email, hashOtp(email, code, this.secret), now + OTP_LIFETIME_MS, now);
-  }
 }
 
 export { publicUser };

@@ -13,11 +13,17 @@ test('admin routes and page return 401 to guests and 403 to regular users', asyn
   const usersByToken = new Map([
     ['client-session', { id: 'client', email: 'client@example.com', role: 'user' }],
     ['login-session', { id: 'client', email: 'client@example.com', role: 'user' }],
+    ['register-session', { id: 'new-client', email: 'new-client@example.com', role: 'user' }],
     ['admin-session', { id: 'admin', email: 'admin@example.com', role: 'admin' }]
   ]);
   const app = createApp({
     service: {
       getSession: async (token) => usersByToken.get(token) ?? null,
+      register: async () => ({
+        ok: true,
+        sessionToken: 'register-session',
+        user: usersByToken.get('register-session')
+      }),
       login: async () => ({
         ok: true,
         sessionToken: 'login-session',
@@ -56,6 +62,30 @@ test('admin routes and page return 401 to guests and 403 to regular users', asyn
   assert.match(homepageHtml, /href="\/profil">Modifier mon profil<\/a>/);
   assert.match(homepageHtml, /href="\/mes-sessions">Mes sessions<\/a>/);
   assert.doesNotMatch(homepageHtml, /href="\/sessions-a-venir"|href="\/sessions-passees"/);
+  const authPage = await fetch(`${baseUrl}/auth?mode=register`);
+  const authHtml = await authPage.text();
+  assert.doesNotMatch(authHtml, /Vérification|otp-form|otp-fields|Renvoyer le code|Si cette adresse peut recevoir un code/);
+  assert.equal((authHtml.match(/data-step-indicator=/g) ?? []).length, 2);
+
+  const registerResponse = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: 'new-client@example.com',
+      password: 'valid-password',
+      confirmPassword: 'valid-password'
+    })
+  });
+  assert.equal(registerResponse.status, 200);
+  assert.match(registerResponse.headers.get('set-cookie'), /gss_session=register-session/);
+  assert.deepEqual(await registerResponse.json(), {
+    ok: true,
+    user: usersByToken.get('register-session')
+  });
+  for (const route of ['/api/auth/verify-otp', '/api/auth/resend-otp']) {
+    const response = await fetch(`${baseUrl}${route}`, { method: 'POST' });
+    assert.equal(response.status, 404);
+  }
 
   for (const route of ['/admin', '/admin.html', '/api/admin/bookings', '/api/admin/stats', '/api/admin/not-a-route']) {
     assert.equal((await fetch(`${baseUrl}${route}`)).status, 401, `${route} should require authentication`);

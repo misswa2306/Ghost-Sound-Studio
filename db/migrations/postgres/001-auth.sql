@@ -2,7 +2,7 @@ CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY NOT NULL,
   email TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
-  email_verified INTEGER NOT NULL DEFAULT 0 CHECK (email_verified IN (0, 1)),
+  email_verified INTEGER NOT NULL DEFAULT 1 CHECK (email_verified IN (0, 1)),
   display_name TEXT,
   artist_name TEXT,
   phone TEXT,
@@ -14,17 +14,6 @@ CREATE TABLE IF NOT EXISTS users (
   role TEXT NOT NULL DEFAULT 'artist' CHECK (role IN ('artist', 'admin')),
   created_at BIGINT NOT NULL
 );
-
-CREATE TABLE IF NOT EXISTS email_otps (
-  id TEXT PRIMARY KEY NOT NULL,
-  email TEXT NOT NULL REFERENCES users(email) ON DELETE CASCADE,
-  code_hash TEXT NOT NULL,
-  expires_at BIGINT NOT NULL,
-  attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 5),
-  used_at BIGINT,
-  created_at BIGINT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS email_otps_email_created_idx ON email_otps(email, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS sessions (
   id TEXT PRIMARY KEY NOT NULL,
