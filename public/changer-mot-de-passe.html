@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#17131d">
+  <title>Changer le mot de passe | V0!DM1XX</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/profil.css">
+</head>
+<body>
+  <header class="page-header">
+    <a class="brand" href="/" aria-label="V0!DM1XX, accueil">V<i>0</i><em>!</em>DM1XX</a>
+    <a class="back-link" href="/profil">Retour au profil</a>
+  </header>
+  <main class="profile-page password-page">
+    <section class="profile-panel password-panel" aria-labelledby="password-title">
+      <p class="eyebrow">Sécurité du compte</p>
+      <h1 id="password-title">Changer le mot de passe</h1>
+      <p class="profile-intro">Confirme ton mot de passe actuel avant d’en choisir un nouveau.</p>
+      <p class="notice" id="password-notice" role="status" aria-live="polite" hidden></p>
+      <form class="password-form" id="password-form">
+        <label for="current-password">Mot de passe actuel</label>
+        <input id="current-password" name="currentPassword" type="password" autocomplete="current-password" maxlength="128" required>
+        <label for="new-password">Nouveau mot de passe <span class="hint">6 caractères minimum</span></label>
+        <input id="new-password" name="newPassword" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>
+        <label for="confirm-new-password">Confirmer le nouveau mot de passe</label>
+        <input id="confirm-new-password" name="confirmNewPassword" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>
+        <button class="save-button" type="submit">Mettre à jour le mot de passe</button>
+      </form>
+    </section>
+  </main>
+  <script type="module" src="/changer-mot-de-passe.js"></script>
+</body>
+</html>

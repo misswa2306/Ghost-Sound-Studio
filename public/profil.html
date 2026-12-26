@@ -47,17 +47,9 @@
         <button class="save-button" type="submit">Enregistrer les modifications</button>
       </form>
       <section class="password-section" id="password-section" aria-labelledby="password-title" hidden>
-        <h2 id="password-title">Changer de mot de passe</h2>
-        <p>Confirme ton mot de passe actuel pour en choisir un nouveau.</p>
-        <form class="password-form" id="password-form">
-          <label for="current-password">Mot de passe actuel</label>
-          <input id="current-password" name="currentPassword" type="password" autocomplete="current-password" maxlength="128" required>
-          <label for="new-password">Nouveau mot de passe <span class="hint">6 caractères minimum</span></label>
-          <input id="new-password" name="newPassword" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>
-          <label for="confirm-new-password">Confirmer le nouveau mot de passe</label>
-          <input id="confirm-new-password" name="confirmNewPassword" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>
-          <button class="save-button" type="submit">Mettre à jour le mot de passe</button>
-        </form>
+        <h2 id="password-title">Sécurité du compte</h2>
+        <p>Gère ton mot de passe depuis les paramètres de sécurité.</p>
+        <a class="password-settings-link" href="/changer-mot-de-passe">Changer le mot de passe <span aria-hidden="true">→</span></a>
       </section>
     </section>
   </main>

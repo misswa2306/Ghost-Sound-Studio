@@ -2,7 +2,6 @@ import { prepareAvatarFile } from './avatar-image.js';
 
 const form = document.querySelector('#profile-form');
 const passwordSection = document.querySelector('#password-section');
-const passwordForm = document.querySelector('#password-form');
 const notice = document.querySelector('#profile-notice');
 const avatarEditor = document.querySelector('#avatar-editor-open');
 const avatarDialog = document.querySelector('#avatar-dialog');
@@ -187,47 +186,6 @@ form.addEventListener('submit', async (event) => {
     showNotice('Profil enregistré.');
   } catch (error) {
     showNotice(error.message || 'Impossible d’enregistrer ton profil.', true);
-  } finally {
-    button.disabled = false;
-  }
-});
-
-passwordForm.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const data = new FormData(passwordForm);
-  if (data.get('newPassword') !== data.get('confirmNewPassword')) {
-    showNotice('Les nouveaux mots de passe ne correspondent pas.', true);
-    passwordForm.elements.confirmNewPassword.focus();
-    return;
-  }
-
-  const button = passwordForm.querySelector('button[type="submit"]');
-  button.disabled = true;
-  showNotice();
-  try {
-    const response = await fetch('/api/profile/password', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        currentPassword: data.get('currentPassword'),
-        newPassword: data.get('newPassword'),
-        confirmNewPassword: data.get('confirmNewPassword')
-      })
-    });
-    const result = await response.json();
-    if (response.status === 401) {
-      window.location.replace('/auth?mode=login');
-      return;
-    }
-    if (!response.ok) throw new Error(result?.error?.message ?? 'Impossible de changer le mot de passe.');
-    passwordForm.reset();
-    showNotice('Mot de passe mis à jour.');
-  } catch (error) {
-    showNotice(error.message || 'Impossible de changer le mot de passe.', true);
   } finally {
     button.disabled = false;
   }

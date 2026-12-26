@@ -67,7 +67,7 @@ export function createApp({
   async function requirePageUser(request, response, next) {
     const user = await service.getSession(sessionToken(request));
     if (!user) {
-      const returnPath = ['/profil', '/mes-sessions'].includes(request.path)
+      const returnPath = ['/profil', '/mes-sessions', '/changer-mot-de-passe'].includes(request.path)
         ? `&next=${encodeURIComponent(request.path)}`
         : '';
       response.redirect(302, `/auth?mode=login${returnPath}`);
@@ -104,6 +104,9 @@ export function createApp({
   app.get('/admin', requireAdmin, (_request, response) => response.sendFile(adminPagePath));
   app.get('/admin.html', requireAdmin, (_request, response) => response.sendFile(adminPagePath));
   app.get('/profil', requirePageUser, (_request, response) => response.sendFile(profilePagePath));
+  app.get('/changer-mot-de-passe', requirePageUser, (_request, response) => {
+    response.sendFile(path.join(projectRoot, 'public', 'changer-mot-de-passe.html'));
+  });
   app.get('/mes-sessions', requirePageUser, (_request, response) => response.sendFile(sessionsPagePath));
   app.get('/sessions', requirePageUser, (_request, response) => response.redirect(302, '/mes-sessions'));
   app.get('/sessions-a-venir', requirePageUser, (_request, response) => response.redirect(302, '/mes-sessions'));

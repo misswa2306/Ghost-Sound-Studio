@@ -196,7 +196,7 @@ test('admin routes and page return 401 to guests and 403 to regular users', asyn
     user: usersByToken.get('client-session')
   });
 
-  for (const route of ['/profil', '/mes-sessions']) {
+  for (const route of ['/profil', '/mes-sessions', '/changer-mot-de-passe']) {
     const guestSessions = await fetch(`${baseUrl}${route}`, { redirect: 'manual' });
     assert.equal(guestSessions.status, 302);
     assert.equal(
@@ -211,7 +211,8 @@ test('admin routes and page return 401 to guests and 403 to regular users', asyn
 
   for (const [route, heading] of [
     ['/profil', /Mon profil/],
-    ['/mes-sessions', /À venir \/ En attente/]
+    ['/mes-sessions', /À venir \/ En attente/],
+    ['/changer-mot-de-passe', /Changer le mot de passe/]
   ]) {
     const clientPage = await fetch(`${baseUrl}${route}`, {
       headers: { Cookie: 'gss_session=client-session' }

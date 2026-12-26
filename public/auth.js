@@ -7,7 +7,7 @@ const requestedMode = ['login', 'register', 'profile'].includes(params.get('mode
   : 'login';
 const requestedNext = params.get('next');
 const continueToBooking = requestedNext === 'booking';
-const returnTo = ['/profil', '/mes-sessions'].includes(requestedNext) ? requestedNext : '';
+const returnTo = ['/profil', '/mes-sessions', '/changer-mot-de-passe'].includes(requestedNext) ? requestedNext : '';
 const profileEditRequested = params.get('edit') === '1';
 
 const elements = {
