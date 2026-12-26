@@ -8,7 +8,7 @@
   "scripts": {
     "start": "node server.mjs",
     "dev": "node --watch server.mjs",
-    "build": "npm test && node --check public/lang.js && node --check public/translations.js && node --check public/i18n.js && node --check public/neon.js && node --check public/ui.js && node --check public/calendar.js && node --check public/home.js && node --check public/auth.js && node --check public/profil.js && node --check public/avatar-image.js && node --check public/changer-mot-de-passe.js && node --check public/mes-sessions.js && node --check public/admin.js",
+    "build": "npm test && node --check public/lang.js && node --check public/translations.js && node --check public/i18n.js && node --check public/effects.js && node --check public/ui.js && node --check public/calendar.js && node --check public/home.js && node --check public/auth.js && node --check public/profil.js && node --check public/avatar-image.js && node --check public/changer-mot-de-passe.js && node --check public/mes-sessions.js && node --check public/admin.js",
     "db:migrate": "node scripts/migrate.mjs",
     "test": "node --test"
   },
