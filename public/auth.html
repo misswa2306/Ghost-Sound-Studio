@@ -13,25 +13,32 @@
 <body>
   <header class="site-header">
     <div class="brand-group">
-      <a class="logo" translate="no" href="/" aria-label="V0!DM1XX, accueil">V<i>0</i><em>!</em><b>DM1XX</b></a>
+      <a class="logo" translate="no" href="/" aria-label="V0!DM1XX, accueil">V<i>0</i><em>!</em>DM1XX</a>
       <span class="beta">Bêta</span>
     </div>
     <button class="lang-switch" type="button" data-lang-switch lang="en" aria-label="View this site in English">EN</button>
-    <a class="text-link" href="/">Retour au site</a>
+    <a class="back-link" href="/">Retour au site</a>
   </header>
 
   <main class="auth-layout">
-    <aside class="auth-photo">
-      <!-- PHOTO : public/images/cabine.jpg -->
-      <img src="/images/cabine.jpg" alt="">
-      <p>Ton compte te donne accès au calendrier du studio et au suivi de tes sessions.</p>
+    <aside class="brand-panel">
+      <p class="k">Ghost Sound Studio · Laval</p>
+      <p class="brand-title">Ton son.<br><span>Ton espace.</span></p>
+      <p class="brand-copy">Crée ton profil artiste pour préparer tes prochaines sessions avec V0!DM1XX.</p>
+      <div class="brand-mark" translate="no" aria-hidden="true">V0!<b>DM1XX</b></div>
+      <p class="brand-footer">Rec · Mix · Master</p>
     </aside>
 
     <section class="auth-panel" aria-labelledby="panel-title">
       <div>
-        <p class="progress" id="step-track" hidden><span data-step-indicator="account">Étape 1 sur 2</span><span data-step-indicator="profile" hidden>Étape 2 sur 2</span></p>
+        <p class="k">Ghost Sound Studio · Compte</p>
         <h1 id="panel-title">Connexion</h1>
         <p id="panel-subtitle">Connecte-toi pour réserver et suivre tes sessions.</p>
+      </div>
+      <div class="step-track" id="step-track" aria-label="Étapes du compte" hidden>
+        <span class="step-dot" data-step-indicator="account"><b>01</b><span>Compte</span></span>
+        <span class="step-line"></span>
+        <span class="step-dot" data-step-indicator="profile"><b>02</b><span>Profil</span></span>
       </div>
       <p class="notice" id="auth-notice" role="status" aria-live="polite" hidden></p>
 
@@ -48,7 +55,7 @@
               <button class="password-toggle" type="button" aria-label="Afficher le mot de passe" aria-pressed="false" aria-controls="login-password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
             </span>
           </div>
-          <button class="btn btn-primary btn-wide" type="submit">Se connecter</button>
+          <button class="btn btn-primary btn-wide" type="submit">Se connecter<span class="arrow" aria-hidden="true"></span></button>
         </form>
 
         <form id="register-form" class="stack" hidden novalidate>
@@ -71,7 +78,7 @@
             </span>
           </div>
           <p class="field-error" id="password-match-error" role="alert" hidden>Les mots de passe ne correspondent pas.</p>
-          <button class="btn btn-primary btn-wide" type="submit">Créer mon compte</button>
+          <button class="btn btn-primary btn-wide" type="submit">Créer mon compte<span class="arrow" aria-hidden="true"></span></button>
         </form>
 
         <form id="forgot-form" class="stack" hidden novalidate>
@@ -79,7 +86,7 @@
             <label for="forgot-email">Adresse courriel</label>
             <input id="forgot-email" name="email" type="email" autocomplete="email" maxlength="254" required>
           </div>
-          <button class="btn btn-primary btn-wide" type="submit">Recevoir le lien</button>
+          <button class="btn btn-primary btn-wide" type="submit">Recevoir le lien<span class="arrow" aria-hidden="true"></span></button>
         </form>
 
         <form id="reset-form" class="stack" hidden novalidate>
@@ -97,7 +104,7 @@
               <button class="password-toggle" type="button" aria-label="Afficher le mot de passe" aria-pressed="false" aria-controls="reset-confirm-password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
             </span>
           </div>
-          <button class="btn btn-primary btn-wide" type="submit">Enregistrer le mot de passe</button>
+          <button class="btn btn-primary btn-wide" type="submit">Enregistrer le mot de passe<span class="arrow" aria-hidden="true"></span></button>
         </form>
 
         <div class="auth-links">
@@ -115,7 +122,7 @@
               <img class="avatar" id="avatar-preview" src="/avatars/orbit.svg" alt="Aperçu de l’avatar choisi">
               <div>
                 <input class="file-input" id="avatar-file" name="avatar" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Importer une photo depuis ton appareil">
-                <label class="btn btn-small" for="avatar-file">Importer une photo</label>
+                <label class="btn btn-outline btn-small" for="avatar-file">Importer une photo</label>
                 <p class="muted small">PNG, JPG ou WEBP, 5 Mo maximum.</p>
               </div>
             </div>
@@ -137,7 +144,7 @@
             <label class="check"><input type="checkbox" name="preferences" value="rec_mix_master">Session studio</label>
             <label class="check"><input type="checkbox" name="preferences" value="remote_mix">Mix à distance</label>
           </fieldset>
-          <button class="btn btn-primary btn-wide" type="submit">Enregistrer mon profil</button>
+          <button class="btn btn-primary btn-wide" type="submit">Enregistrer mon profil<span class="arrow" aria-hidden="true"></span></button>
         </form>
       </section>
     </section>

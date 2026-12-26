@@ -13,19 +13,20 @@
 <body>
   <header class="site-header">
     <div class="brand-group">
-      <a class="logo" translate="no" href="/" aria-label="V0!DM1XX, accueil">V<i>0</i><em>!</em><b>DM1XX</b></a>
+      <a class="logo" translate="no" href="/" aria-label="V0!DM1XX, accueil">V<i>0</i><em>!</em>DM1XX</a>
       <span class="beta">Bêta</span>
     </div>
     <button class="lang-switch" type="button" data-lang-switch lang="en" aria-label="View this site in English">EN</button>
-    <a class="text-link" href="/">Retour au site</a>
+    <a class="back-link" href="/">Retour au site</a>
   </header>
-  <main class="page">
+  <main class="page page-wide">
     <div class="page-head">
       <div>
+        <p class="k">Espace sécurisé</p>
         <h1>Réservations</h1>
         <p>Réponds aux demandes et suis les sessions du studio.</p>
       </div>
-      <button class="btn btn-small" id="refresh" type="button">Actualiser</button>
+      <button class="btn btn-outline btn-small" id="refresh" type="button">Actualiser</button>
     </div>
     <dl class="stats">
       <div><dt>À traiter</dt><dd id="stat-pending">–</dd></div>
@@ -52,14 +53,14 @@
       <p>Abonne ton téléphone ou ton ordinateur : les demandes et les sessions confirmées y apparaissent toutes seules.</p>
       <div class="actions">
         <a class="btn btn-primary" id="feed-apple">iPhone, iPad ou Mac</a>
-        <a class="btn" id="feed-google" target="_blank" rel="noopener noreferrer">Android ou Google Agenda</a>
-        <button class="btn" id="feed-copy" type="button">Copier l’adresse</button>
+        <a class="btn btn-outline" id="feed-google" target="_blank" rel="noopener noreferrer">Android ou Google Agenda</a>
+        <button class="btn btn-outline" id="feed-copy" type="button">Copier l’adresse</button>
       </div>
       <p class="muted small">Garde cette adresse pour toi : elle montre les noms de tes clients. Avec Google, une nouvelle réservation peut prendre plusieurs heures à apparaître.</p>
       <div class="google-state">
         <p class="status" id="google-status">Vérification de Google Agenda…</p>
         <p class="muted" id="google-help"></p>
-        <button class="btn btn-small" id="google-sync" type="button" hidden>Synchroniser maintenant</button>
+        <button class="btn btn-outline btn-small" id="google-sync" type="button" hidden>Synchroniser maintenant</button>
       </div>
       <p class="notice" id="agenda-notice" role="status" hidden></p>
     </section>

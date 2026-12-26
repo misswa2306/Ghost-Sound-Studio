@@ -24,25 +24,25 @@
   <link rel="stylesheet" href="/site.css">
 </head>
 <body class="has-tabbar">
-<header class="site-header over" data-header>
+<header class="site-header over">
   <div class="brand-group">
-    <a class="logo" translate="no" href="#top" aria-label="V0!DM1XX, accueil">V<i>0</i><em>!</em><b>DM1XX</b></a>
+    <a class="logo" translate="no" href="#top" aria-label="V0!DM1XX, accueil">V<i>0</i><em>!</em>DM1XX</a>
     <span class="beta">Bêta</span>
   </div>
   <nav class="site-links" aria-label="Navigation principale">
-    <a href="#cabine">Le studio</a>
-    <a href="#services">Tarifs</a>
+    <a href="#cabine">Cabine</a>
+    <a href="#services">Services</a>
     <a href="#contact">Contact</a>
     <a href="/admin" data-admin-link hidden>Administration</a>
   </nav>
   <button class="lang-switch" type="button" data-lang-switch lang="en" aria-label="View this site in English">EN</button>
-  <a class="text-link" href="/auth?mode=login" data-login-link>Se connecter</a>
-  <a class="btn btn-primary btn-small hide-small" href="/auth?mode=login&amp;next=booking" data-booking>Réserver</a>
+  <a class="btn btn-login" href="/auth?mode=login" data-login-link>Se connecter</a>
+  <a class="btn hide-small" href="/auth?mode=login&amp;next=booking" data-booking>Réserver</a>
   <details class="account-menu" data-account-menu hidden>
     <summary aria-label="Ouvrir le menu de mon compte"><img src="/avatars/orbit.svg" alt="" data-user-avatar></summary>
     <div class="account-menu-popover">
-      <a href="/mes-sessions">Mes sessions</a>
       <a href="/profil">Modifier mon profil</a>
+      <a href="/mes-sessions">Mes sessions</a>
       <a href="/admin" data-admin-link hidden>Administration</a>
       <button type="button" data-account-logout>Se déconnecter</button>
       <p data-account-menu-message role="status" hidden></p>
@@ -53,127 +53,134 @@
 <main id="top">
   <section class="hero">
     <!-- PHOTO : remplace public/images/regie.jpg en gardant le même nom. -->
-    <img src="/images/regie.jpg" width="3120" height="1750" fetchpriority="high" alt="La régie du studio avec ses moniteurs, un piano, un divan et un jeu d’échecs">
-    <div class="hero-light" aria-hidden="true"></div>
+    <img class="hero-image" src="/images/regie.jpg" width="3120" height="1750" fetchpriority="high" alt="La régie du studio avec ses moniteurs, un piano, un divan et un jeu d’échecs">
     <div class="hero-content">
-      <h1 class="wordmark" translate="no" aria-label="V0!DM1XX">V<i>0</i><em>!</em><b>DM1XX</b></h1>
-      <div class="hero-foot">
-        <p>Ghost Sound Studio, à Laval. Enregistrement, mix et mastering avec Void.</p>
-        <div class="actions">
-          <a class="btn btn-primary" href="/auth?mode=login&amp;next=booking" data-booking>Réserver une session</a>
-          <a class="btn" href="#cabine">Voir le studio</a>
-        </div>
+      <h1 class="hero-title" translate="no" aria-label="V0!DM1XX"><span>V<i>0</i><em>!</em><b>DM1XX</b></span></h1>
+      <p class="hero-subtitle">Studio · Enregistrement · Mix</p>
+      <p class="hero-copy">
+        <span class="hero-slogan">Rec, mix &amp; master — Professional banger makers</span>
+        <span class="hero-collective">Ghost Sound Studio (GSS)</span>
+        <span class="hero-mixer">Mix engineer : Void</span>
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="/auth?mode=login&amp;next=booking" data-booking>Réserver une séance</a>
+        <a class="btn btn-outline" href="#cabine">Voir la cabine</a>
       </div>
     </div>
   </section>
 
-  <div class="equalizer" data-equalizer aria-hidden="true"></div>
-
-  <dl class="facts">
-    <div><dt>Session studio</dt><dd data-template="{hourlyRate} l’heure">60 $ l’heure</dd></div>
-    <div><dt>Horaire</dt><dd data-template="{hours}">24 h sur 24</dd></div>
-    <div><dt>Micro</dt><dd>Neumann U87</dd></div>
-    <div><dt>Ingénieur de mix</dt><dd>Void</dd></div>
-  </dl>
-
-  <section class="section room" id="cabine">
-    <!-- PHOTO : remplace public/images/cabine.jpg en gardant le même nom. -->
-    <div class="neon-frame"><img class="room-photo" src="/images/cabine.jpg" width="1100" height="1467" loading="lazy" alt="La cabine d’enregistrement vue à travers la vitre"></div>
-    <div class="room-text">
+  <section class="pad booth reveal" id="cabine">
+    <div>
+      <p class="k">Là où tu poses</p>
       <h2>La cabine</h2>
       <p>Séparée de la régie par une grande vitre. Tu es seul avec le micro, et tu vois la session à l’écran.</p>
-      <p>De l’autre côté, la régie : lumières basses, panneaux acoustiques, un divan, un piano et un jeu d’échecs entre deux prises.</p>
     </div>
+    <!-- PHOTO : remplace public/images/cabine.jpg en gardant le même nom. -->
+    <img src="/images/cabine.jpg" width="1100" height="1467" loading="lazy" alt="La cabine d’enregistrement vue à travers la vitre">
   </section>
 
-  <section class="mic section" id="micro">
+  <section class="pad booth reveal" id="micro">
+    <div>
+      <p class="k">Le matériel</p>
+      <h2>Le micro</h2>
+      <p>Un Neumann U87 t’attend dans la cabine.</p>
+    </div>
     <!-- PHOTO : remplace public/images/micro.jpg en gardant le même nom. -->
     <img src="/images/micro.jpg" width="931" height="1556" loading="lazy" alt="Micro à condensateur Neumann U87 sur sa suspension">
-    <div>
-      <h2 translate="no">Neumann<br>U87</h2>
-      <p>Le micro qui t’attend dans la cabine.</p>
+  </section>
+
+  <section class="pad reveal" id="services">
+    <p class="k">Ce qu’on fait</p>
+    <h2>Services</h2>
+    <div class="cards">
+      <a class="card" href="/auth?mode=login&amp;next=booking&amp;service=studio" data-booking="studio">
+        <span class="ic" aria-hidden="true">🎙️</span>
+        <h3>Session studio</h3>
+        <p>Rec + Mix + Master inclus.</p>
+        <p class="service-price"><strong data-template="{hourlyRate}">60 $</strong><span>/ h</span></p>
+        <p class="service-note" data-template="Minimum {minimumHours} h à réserver.">Minimum 2 h à réserver.</p>
+        <div class="tags"><span data-template="{hours}">24 h sur 24</span><span data-template="{minimumPrice} min.">120 $ min.</span></div>
+      </a>
+      <a class="card" href="/auth?mode=login&amp;next=booking&amp;service=remote" data-booking="remote">
+        <span class="ic" aria-hidden="true">🎛️</span>
+        <h3>Mix à distance</h3>
+        <p>Mixage réalisé à distance.</p>
+        <p class="service-price"><strong data-template="{remoteMixPrice}">80 $</strong></p>
+        <p class="service-note">Paiement par virement Interac.</p>
+        <div class="tags"><span>Distance</span><span>Virement · Interac</span></div>
+      </a>
     </div>
   </section>
 
-  <section class="section" id="services">
-    <h2>Tarifs</h2>
-    <div class="price-list">
-      <article class="price-row">
-        <div>
-          <h3>Session studio</h3>
-          <p>Enregistrement, mix et mastering inclus.</p>
-        </div>
-        <div>
-          <p class="price"><span data-template="{hourlyRate}">60 $</span> <small>l’heure</small></p>
-          <p data-template="Minimum {minimumHours} h, soit {minimumPrice}.">Minimum 2 h, soit 120 $.</p>
-        </div>
-        <a class="btn" href="/auth?mode=login&amp;next=booking&amp;service=studio" data-booking="studio">Choisir une date</a>
-      </article>
-      <article class="price-row">
-        <div>
-          <h3>Mix à distance</h3>
-          <p>Tu envoies tes pistes, Void fait le mix.</p>
-        </div>
-        <div>
-          <p class="price" data-template="{remoteMixPrice}">80 $</p>
-          <p>Paiement par virement Interac.</p>
-        </div>
-        <a class="btn" href="/auth?mode=login&amp;next=booking&amp;service=remote" data-booking="remote">Demander un mix</a>
-      </article>
+  <section class="pad reveal" id="reserver">
+    <p class="k">Réservation</p>
+    <h2>Réserver</h2>
+    <p class="booking-intro" data-reserve-text>Choisis ton parcours pour préparer ta prochaine session au studio.</p>
+    <div class="tabs" role="tablist" aria-label="Choisir un parcours de réservation" data-guest>
+      <button class="tab" id="tab-new" type="button" role="tab" aria-selected="true" aria-controls="path-new">Nouveau client</button>
+      <button class="tab" id="tab-returning" type="button" role="tab" aria-selected="false" aria-controls="path-returning" tabindex="-1">Déjà un compte</button>
     </div>
-  </section>
-
-  <section class="section reserve" id="reserver">
-    <div class="reserve-intro">
-      <h2>Réserver</h2>
-      <p data-reserve-text>Il te faut un compte pour voir les heures libres et envoyer ta demande.</p>
-      <div class="actions">
-        <a class="btn btn-primary" href="/auth?mode=register&amp;next=booking" data-guest>Créer un compte</a>
-        <a class="btn" href="/auth?mode=login&amp;next=booking" data-guest>J’ai déjà un compte</a>
-        <button class="btn btn-primary" type="button" data-booking data-member hidden>Voir les heures libres</button>
-        <a class="btn" href="/mes-sessions" data-member hidden>Mes sessions</a>
+    <div id="path-new" role="tabpanel" aria-labelledby="tab-new">
+      <ol class="booking-steps">
+        <li><span class="step-number" aria-hidden="true">01</span><span>Crée ton compte avec ton courriel et un mot de passe.</span></li>
+        <li><span class="step-number" aria-hidden="true">02</span><span>Configure ton profil artiste : nom et avatar au choix ou depuis ta galerie.</span></li>
+        <li><span class="step-number" aria-hidden="true">03</span><span data-template="Choisis ta session : studio à {hourlyRate}/h ou mix à distance à {remoteMixPrice}, puis réserve.">Choisis ta session : studio à 60 $/h ou mix à distance à 80 $, puis réserve.</span></li>
+      </ol>
+      <div class="section-actions">
+        <a class="btn btn-primary" href="/auth?mode=register&amp;next=booking">Créer un compte</a>
+        <a class="btn btn-outline" href="#services">Voir les tarifs</a>
       </div>
-      <p class="muted">Une question avant de réserver ? Écris à <a href="https://www.instagram.com/mixedbyvoid/" target="_blank" rel="noopener noreferrer">@mixedbyvoid sur Instagram</a>.</p>
     </div>
-    <ol class="steps">
-      <li><div><h3>Choisis ton service</h3><p data-template="Une session au studio, de {minimumHours} à {maximumHours} heures, ou un mix à distance.">Une session au studio, de 2 à 10 heures, ou un mix à distance.</p></div></li>
-      <li><div><h3>Choisis la date et l’heure</h3><p>Le calendrier montre seulement les heures libres.</p></div></li>
-      <li><div><h3>Attends la confirmation</h3><p>Void confirme ta demande. Tu peux la suivre ou l’annuler dans Mes sessions.</p></div></li>
-    </ol>
+    <div id="path-returning" role="tabpanel" aria-labelledby="tab-returning" hidden>
+      <ol class="booking-steps">
+        <li><span class="step-number" aria-hidden="true">01</span><span data-member-step>Connecte-toi à ton espace artiste.</span></li>
+        <li><span class="step-number" aria-hidden="true">02</span><span>Choisis ta date dans le calendrier. Il montre seulement les heures libres.</span></li>
+        <li><span class="step-number" aria-hidden="true">03</span><span>Void confirme ta demande. Tu peux la suivre ou l’annuler dans Mes sessions.</span></li>
+      </ol>
+      <div class="section-actions">
+        <a class="btn btn-login" href="/auth?mode=login&amp;next=booking" data-guest>Se connecter</a>
+        <button class="btn btn-primary" type="button" data-booking data-member hidden>Voir les heures libres</button>
+        <a class="btn btn-outline" href="/mes-sessions" data-member hidden>Mes sessions</a>
+      </div>
+    </div>
+    <p class="booking-instagram">Une question ? Écris à <a href="https://www.instagram.com/mixedbyvoid/" target="_blank" rel="noopener noreferrer">@mixedbyvoid sur Instagram</a>.</p>
   </section>
 </main>
 
 <footer class="site-footer" id="contact">
-  <div class="footer-grid">
-    <h2>Contact</h2>
-    <div>
-      <h3>Adresse du studio</h3>
-      <address>243, boul. des Laurentides<br>Laval (Québec) H7G 2T7</address>
-      <a class="link" href="https://www.google.com/maps/search/?api=1&amp;query=243%20Boulevard%20des%20Laurentides%2C%20Laval%2C%20QC%20H7G%202T7" target="_blank" rel="noopener noreferrer">Ouvrir l’itinéraire</a>
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <p class="k">Ghost Sound Studio (GSS)</p>
+      <h2>Contact</h2>
+      <p>V0!DM1XX · Enregistrement, mix et mastering.</p>
+      <p class="footer-meta">Site en version bêta : les photos et certains détails vont changer.</p>
     </div>
-    <div>
-      <h3>Void, ingénieur de mix</h3>
-      <p class="big">@mixedbyvoid</p>
-      <a class="link" href="https://www.instagram.com/mixedbyvoid/" target="_blank" rel="noopener noreferrer">Écrire sur Instagram</a>
+    <div class="footer-contacts">
+      <div class="footer-card">
+        <p class="k">Adresse du studio</p>
+        <address>243, boul. des Laurentides<br>Laval (Québec) H7G 2T7</address>
+        <a class="footer-link" href="https://www.google.com/maps/search/?api=1&amp;query=243%20Boulevard%20des%20Laurentides%2C%20Laval%2C%20QC%20H7G%202T7" target="_blank" rel="noopener noreferrer">Ouvrir l’itinéraire</a>
+      </div>
+      <div class="footer-card">
+        <p class="k">Contact / Mix engineer</p>
+        <p>@mixedbyvoid</p>
+        <a class="btn btn-primary btn-wide" href="https://www.instagram.com/mixedbyvoid/" target="_blank" rel="noopener noreferrer">Instagram</a>
+      </div>
     </div>
-  </div>
-  <div class="footer-end">
-    <p>Ghost Sound Studio (GSS). Professional banger makers.</p>
-    <p>Site en version bêta : les photos et certains détails vont changer.</p>
   </div>
 </footer>
 
 <nav class="tabbar" aria-label="Navigation mobile">
   <a href="#top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg>Accueil</a>
-  <a href="#cabine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6a3 3 0 016 0v5a3 3 0 01-6 0zM5 11a7 7 0 0014 0M12 18v3"/></svg>Studio</a>
-  <a href="#services"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h10l6 7-8 8-8-8zM8.5 9.5h.01"/></svg>Tarifs</a>
+  <a href="#cabine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6a3 3 0 016 0v5a3 3 0 01-6 0zM5 11a7 7 0 0014 0M12 18v3"/></svg>Cabine</a>
+  <a href="#services"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h10l6 7-8 8-8-8zM8.5 9.5h.01"/></svg>Services</a>
   <a href="/auth?mode=login&amp;next=booking" data-booking><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg>Réserver</a>
   <a href="#contact"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v12H9l-5 4z"/></svg>Contact</a>
 </nav>
 
 <dialog class="dialog" id="booking-dialog" aria-labelledby="booking-title">
   <div class="dialog-head">
-    <h2 id="booking-title">Réserver</h2>
+    <div><p class="k">Réservation</p><h2 id="booking-title">Réserver une séance</h2></div>
     <button class="dialog-close" id="booking-close" type="button" aria-label="Fermer">×</button>
   </div>
   <div class="dialog-body">
@@ -234,7 +241,7 @@
       <p class="total"><span id="booking-summary" aria-live="polite">Choisis une date et une heure.</span><strong data-total>120 $</strong></p>
       <div class="actions">
         <button class="btn btn-primary" id="booking-submit" type="submit" disabled>Envoyer la demande</button>
-        <button class="btn" id="booking-back" type="button">Retour</button>
+        <button class="btn btn-outline" id="booking-back" type="button">Retour</button>
       </div>
     </form>
 
@@ -244,8 +251,8 @@
       <p class="muted" id="booking-done-next"></p>
       <div class="actions">
         <a class="btn btn-primary" id="booking-instagram" href="https://www.instagram.com/mixedbyvoid/" target="_blank" rel="noopener noreferrer" hidden>Écrire à Void sur Instagram</a>
-        <a class="btn" id="booking-sessions" href="/mes-sessions">Voir mes sessions</a>
-        <a class="btn" id="booking-google" target="_blank" rel="noopener noreferrer" hidden>Ajouter à Google Agenda</a>
+        <a class="btn btn-outline" id="booking-sessions" href="/mes-sessions">Voir mes sessions</a>
+        <a class="btn btn-outline" id="booking-google" target="_blank" rel="noopener noreferrer" hidden>Ajouter à Google Agenda</a>
       </div>
     </div>
   </div>

@@ -24,7 +24,7 @@ test('every French text in the pages has an English version', async () => {
     for (const [, value] of page.matchAll(/\s(?:aria-label|alt|placeholder|title|data-template)="([^"]*)"/g)) texts.push(value);
     for (const [, value] of page.matchAll(/<meta (?:name="description"|property="og:(?:title|description)") content="([^"]*)"/g)) texts.push(value);
     for (const text of texts.map(normalize)) {
-      if (!/\p{L}/u.test(text) || text.startsWith('View this site') || /^(?:V|DM1XX|V0!DM1XX)$/.test(text)) continue;
+      if (!/\p{L}/u.test(text) || text.startsWith('View this site') || /^(?:V|V0!|DM1XX|V0!DM1XX)$/.test(text)) continue;
       if (!translated(text)) missing.push(`${name}: ${text}`);
     }
   }

@@ -121,7 +121,7 @@ export function googleCalendarUrl(booking) {
 export function confirmAction({ title, message, confirmLabel, danger = false }) {
   return new Promise((resolve) => {
     const dialog = el('dialog', { className: 'dialog dialog-small', 'aria-label': title });
-    const cancel = el('button', { className: 'btn', type: 'button', textContent: t('Retour') });
+    const cancel = el('button', { className: 'btn btn-outline', type: 'button', textContent: t('Retour') });
     const accept = el('button', { className: `btn ${danger ? 'btn-danger' : 'btn-primary'}`, type: 'button', textContent: confirmLabel });
     dialog.append(
       el('div', { className: 'dialog-head' }, el('h2', { textContent: title })),

@@ -1,6 +1,6 @@
 import { createCalendar, shiftMonth } from './calendar.js';
 import { fillTemplates, t } from './i18n.js';
-import './neon.js';
+import './effects.js';
 import {
   api, authenticatedUser, avatarSource, el, formatDate, formatPrice, formatTime, googleCalendarUrl,
   sessionEnd, setNotice, studioNow
@@ -43,12 +43,28 @@ async function loadStudio() {
   updateEstimate();
 }
 
-/* En-tête et menu du compte */
-const header = $('[data-header]');
-const updateHeader = () => header.classList.toggle('is-scrolled', window.scrollY > 40);
-window.addEventListener('scroll', updateHeader, { passive: true });
-updateHeader();
+/* Onglets « Nouveau client » et « Déjà un compte » */
+const tabs = all('[role="tab"]');
 
+function showPath(tab) {
+  for (const item of tabs) {
+    const isSelected = item === tab;
+    item.setAttribute('aria-selected', String(isSelected));
+    item.tabIndex = isSelected ? 0 : -1;
+    document.getElementById(item.getAttribute('aria-controls')).hidden = !isSelected;
+  }
+}
+for (const tab of tabs) {
+  tab.addEventListener('click', () => showPath(tab));
+  tab.addEventListener('keydown', (event) => {
+    if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+    const other = tabs.find((item) => item !== tab);
+    showPath(other);
+    other.focus();
+  });
+}
+
+/* Menu du compte */
 const accountMenu = $('[data-account-menu]');
 
 function showUser(user) {
@@ -57,7 +73,9 @@ function showUser(user) {
   for (const link of all('[data-member]')) link.hidden = !user;
   accountMenu.hidden = !user;
   if (!user) return;
-  $('[data-reserve-text]').textContent = t('Ton compte est connecté. Choisis une date et envoie ta demande.');
+  showPath($('#tab-returning'));
+  $('[data-member-step]').textContent = t('Ton compte est connecté.');
+  $('[data-reserve-text]').textContent = t('Choisis une date et envoie ta demande.');
   const avatar = $('[data-user-avatar]');
   avatar.src = avatarSource(user.avatarUrl);
   avatar.alt = t('Avatar de {name}', { name: user.artistName || user.displayName || user.email });

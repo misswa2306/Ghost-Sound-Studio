@@ -135,7 +135,10 @@ function showAccountForm(form, title, subtitle) {
 function showStepNumber(step) {
   elements.track.hidden = false;
   document.querySelectorAll('[data-step-indicator]').forEach((indicator) => {
-    indicator.hidden = indicator.dataset.stepIndicator !== step;
+    const isCurrent = indicator.dataset.stepIndicator === step;
+    indicator.classList.toggle('is-current', isCurrent);
+    if (isCurrent) indicator.setAttribute('aria-current', 'step');
+    else indicator.removeAttribute('aria-current');
   });
 }
 
