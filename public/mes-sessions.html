@@ -3,40 +3,38 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#17131d">
+  <meta name="theme-color" content="#0b080e">
   <title>Mes sessions | V0!DM1XX</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/mes-sessions.css">
+  <link rel="stylesheet" href="/site.css">
 </head>
 <body>
-  <header class="page-header">
-    <a class="brand" href="/" aria-label="V0!DM1XX, accueil">V<i>0</i><em>!</em>DM1XX</a>
-    <a class="back-link" href="/">Retour à l’accueil</a>
+  <header class="site-header">
+    <div class="brand-group">
+      <a class="logo" href="/" aria-label="V0!DM1XX, accueil">V<i>0</i><em>!</em><b>DM1XX</b></a>
+      <span class="beta">Bêta</span>
+    </div>
+    <a class="text-link" href="/">Retour au site</a>
   </header>
-  <main class="sessions-page">
-    <section class="sessions-panel" aria-labelledby="page-title">
-      <p class="eyebrow">Ghost Sound Studio</p>
-      <h1 id="page-title">Mes sessions</h1>
-      <p class="page-message" id="page-message" role="status" aria-live="polite">Chargement…</p>
-      <section class="session-group" aria-labelledby="upcoming-title">
-        <h2 id="upcoming-title">À venir / En attente</h2>
-        <p class="empty-message" id="upcoming-empty" hidden>Aucune session à venir ou en attente.</p>
-        <div class="booking-list" id="upcoming-list"></div>
-      </section>
-      <section class="session-group" aria-labelledby="past-title">
-        <h2 id="past-title">Sessions passées</h2>
-        <p class="empty-message" id="past-empty" hidden>Aucune session passée.</p>
-        <div class="booking-list" id="past-list"></div>
-      </section>
-      <p class="empty-cta" id="empty-cta" hidden>
-        <a class="primary-link" href="/?openBooking=1">Réserver une session <span aria-hidden="true">→</span></a>
-      </p>
-      <p class="operation-message" id="operation-message" role="status" aria-live="polite" hidden></p>
+  <main class="page">
+    <div class="page-head">
+      <div>
+        <h1>Mes sessions</h1>
+        <p>Toutes les heures sont celles de Laval.</p>
+      </div>
+      <a class="btn btn-primary" href="/?openBooking=1">Nouvelle réservation</a>
+    </div>
+    <p class="notice" id="page-message" role="status" aria-live="polite">Chargement…</p>
+    <section class="page-section">
+      <h2>À venir</h2>
+      <div class="booking-list" id="upcoming-list"></div>
+      <p class="muted small" id="cancel-help" hidden>Pour changer ou annuler une session confirmée, écris à <a href="https://www.instagram.com/mixedbyvoid/" target="_blank" rel="noopener noreferrer">@mixedbyvoid sur Instagram</a>.</p>
+    </section>
+    <section class="page-section">
+      <h2>Historique</h2>
+      <div class="booking-list" id="past-list"></div>
     </section>
   </main>
-  <script src="/mes-sessions.js" defer></script>
+  <script type="module" src="/mes-sessions.js"></script>
 </body>
 </html>

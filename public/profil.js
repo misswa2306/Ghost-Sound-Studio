@@ -77,7 +77,7 @@ async function saveAvatar({ choice, file }) {
     });
     const result = await response.json();
     if (response.status === 401) {
-      window.location.replace('/auth?mode=login');
+      window.location.replace('/auth?mode=login&next=%2Fprofil');
       return;
     }
     if (!response.ok) throw new Error(result?.error?.message ?? 'Impossible de mettre à jour ton avatar.');
@@ -132,7 +132,7 @@ async function loadProfile() {
     });
     const result = await response.json();
     if (response.status === 401) {
-      window.location.replace('/auth?mode=login');
+      window.location.replace('/auth?mode=login&next=%2Fprofil');
       return;
     }
     if (!response.ok) throw new Error(result?.error?.message ?? 'Impossible de charger ton profil.');
@@ -144,10 +144,11 @@ async function loadProfile() {
       ? result.user
       : null;
     if (!user) {
-      window.location.replace('/auth?mode=login');
+      window.location.replace('/auth?mode=login&next=%2Fprofil');
       return;
     }
 
+    document.querySelector('#profile-email').textContent = `Connecté avec ${user.email}`;
     form.elements.displayName.value = user.displayName ?? '';
     form.elements.artistName.value = user.artistName ?? '';
     form.elements.phone.value = user.phone ?? '';
@@ -178,7 +179,7 @@ form.addEventListener('submit', async (event) => {
     });
     const result = await response.json();
     if (response.status === 401) {
-      window.location.replace('/auth?mode=login');
+      window.location.replace('/auth?mode=login&next=%2Fprofil');
       return;
     }
     if (!response.ok) throw new Error(result?.error?.message ?? 'Impossible d’enregistrer ton profil.');

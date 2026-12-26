@@ -36,6 +36,7 @@ test('admin routes and page return 401 to guests and 403 to regular users', asyn
       })
     },
     bookingService: {
+      getAvailability: async ({ date }) => ({ date, available: true, busy: [], conflicts: [] }),
       getAdminStats: () => ({ pending: 0, confirmed: 0, studioTotal: 0, remoteMixTotal: 0, confirmedRevenue: 0 }),
       listAdminBookings: () => []
     },
@@ -164,6 +165,19 @@ test('admin routes and page return 401 to guests and 403 to regular users', asyn
   });
   assert.equal(guestBooking.status, 401, 'studio reservations must require an authenticated user');
 
+  const guestAvailability = await fetch(`${baseUrl}/api/bookings/availability?date=2099-05-10`);
+  assert.equal(guestAvailability.status, 401, 'availability must not reveal private calendar blocks to guests');
+  const clientAvailability = await fetch(`${baseUrl}/api/bookings/availability?date=2099-05-10`, {
+    headers: { Cookie: 'gss_session=client-session' }
+  });
+  assert.equal(clientAvailability.status, 200);
+  assert.deepEqual(await clientAvailability.json(), {
+    date: '2099-05-10',
+    available: true,
+    busy: [],
+    conflicts: []
+  });
+
   const adminResponse = await fetch(`${baseUrl}/api/admin/stats`, {
     headers: { Cookie: 'gss_session=admin-session' }
   });
@@ -211,7 +225,7 @@ test('admin routes and page return 401 to guests and 403 to regular users', asyn
 
   for (const [route, heading] of [
     ['/profil', /Mon profil/],
-    ['/mes-sessions', /À venir \/ En attente/],
+    ['/mes-sessions', /À venir/],
     ['/changer-mot-de-passe', /Changer le mot de passe/]
   ]) {
     const clientPage = await fetch(`${baseUrl}${route}`, {
@@ -244,7 +258,7 @@ test('only admins can persist reservation decisions and log their timestamps', a
   const nativeDatabase = new Database(':memory:');
   nativeDatabase.pragma('foreign_keys = ON');
   const database = createSqliteDatabase(nativeDatabase);
-  for (const migration of ['001-auth.sql', '002-bookings.sql', '003-booking-workflow.sql']) {
+  for (const migration of ['001-auth.sql', '002-bookings.sql', '003-booking-workflow.sql', '005-booking-google-calendar.sql']) {
     await database.exec(readFileSync(path.join(projectRoot, 'db', 'migrations', migration), 'utf8'));
   }
   const now = Date.now();

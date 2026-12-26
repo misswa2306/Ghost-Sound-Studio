@@ -10,7 +10,8 @@ const postgresMigrations = [
   '001-auth.sql',
   '002-bookings.sql',
   '003-booking-workflow.sql',
-  '004-remove-email-verification-codes.sql'
+  '004-remove-email-verification-codes.sql',
+  '005-booking-google-calendar.sql'
 ];
 
 export function resolveProjectPath(inputPath) {
@@ -193,6 +194,16 @@ export async function openDatabase(config = readConfig(), createDatabase = creat
     '004-remove-email-verification-codes.sql'
   );
   nativeDatabase.exec(readFileSync(verificationCodesMigration, 'utf8'));
+  const bookingColumns = nativeDatabase.prepare('PRAGMA table_info(bookings)').all();
+  if (!bookingColumns.some((column) => column.name === 'google_event_id')) {
+    const googleCalendarMigration = path.join(
+      projectRoot,
+      'db',
+      'migrations',
+      '005-booking-google-calendar.sql'
+    );
+    nativeDatabase.exec(readFileSync(googleCalendarMigration, 'utf8'));
+  }
   return createSqliteDatabase(nativeDatabase);
 }
 

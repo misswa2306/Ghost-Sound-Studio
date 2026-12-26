@@ -4,6 +4,7 @@ import multer from 'multer';
 import path from 'node:path';
 import { ZodError } from 'zod';
 import { HttpError } from './errors.mjs';
+import { publicStudioSettings } from './studio-settings.mjs';
 
 const SESSION_COOKIE = 'gss_session';
 const faviconFiles = ['favicon.svg', 'favicon-16.png', 'favicon-32.png', 'favicon-48.png', 'apple-touch-icon.png', 'favicon-logo-source.png'];
@@ -54,6 +55,11 @@ export function createApp({
     return cookie ? decodeURIComponent(cookie.slice(SESSION_COOKIE.length + 1)) : '';
   }
 
+  // Un navigateur qui ouvre une page reçoit une page, tout le reste reçoit du JSON.
+  function wantsPage(request) {
+    return !request.originalUrl.startsWith('/api/') && request.accepts(['json', 'html']) === 'html';
+  }
+
   async function requireUser(request, _response, next) {
     const user = await service.getSession(sessionToken(request));
     if (!user) {
@@ -77,8 +83,12 @@ export function createApp({
     next();
   }
 
-  async function requireAdmin(request, _response, next) {
+  async function requireAdmin(request, response, next) {
     const user = await service.getSession(sessionToken(request));
+    if (!user && wantsPage(request)) {
+      response.redirect(302, '/auth?mode=login&next=%2Fadmin');
+      return;
+    }
     if (!user) {
       next(new HttpError(401, 'unauthenticated', 'Connecte-toi pour continuer.'));
       return;
@@ -138,6 +148,12 @@ export function createApp({
     });
     response.json({ ok: result.ok, user: result.user });
   });
+  app.post('/api/auth/forgot-password', async (request, response) => {
+    response.json(await service.requestPasswordReset(request.body, request.ip ?? 'unknown'));
+  });
+  app.post('/api/auth/reset-password', async (request, response) => {
+    response.json(await service.resetPassword(request.body, request.ip ?? 'unknown'));
+  });
   app.get('/api/auth/me', async (request, response) => {
     response.set('Cache-Control', 'no-store');
     const user = await service.getSession(sessionToken(request));
@@ -164,8 +180,19 @@ export function createApp({
     response.json(await service.changePassword(
       request.authUser.id,
       request.body,
-      request.ip ?? 'unknown'
+      request.ip ?? 'unknown',
+      sessionToken(request)
     ));
+  });
+  app.get('/api/studio', (_request, response) => {
+    response.json({ studio: publicStudioSettings() });
+  });
+  app.get('/api/bookings/calendar', requireUser, async (request, response) => {
+    response.set('Cache-Control', 'no-store');
+    response.json(await bookingService.getMonthCalendar(request.query));
+  });
+  app.get('/api/bookings/availability', requireUser, async (request, response) => {
+    response.json(await bookingService.getAvailability(request.query));
   });
   app.post('/api/bookings/studio', requireUser, bookingFields.none(), async (request, response) => {
     const booking = await bookingService.createStudioBooking(request.authUser.id, request.body);
@@ -211,15 +238,9 @@ export function createApp({
   });
 
   app.use(express.static(path.join(projectRoot, 'public'), { extensions: ['html'] }));
-  app.use((request, _response, next) => {
-    if (request.path.startsWith('/api/')) {
-      next(new HttpError(404, 'not_found', 'Route introuvable.'));
-      return;
-    }
-    next();
-  });
+  app.use((_request, _response, next) => next(new HttpError(404, 'not_found', 'Page introuvable.')));
 
-  app.use((error, _request, response, _next) => {
+  app.use((error, request, response, _next) => {
     let httpError = error;
     if (error instanceof ZodError) {
       httpError = new HttpError(400, 'invalid_input', 'Vérifie les informations saisies.', {
@@ -234,6 +255,10 @@ export function createApp({
     }
 
     if (httpError.details?.retryAfter) response.set('Retry-After', String(httpError.details.retryAfter));
+    if (wantsPage(request)) {
+      response.status(httpError.status).sendFile(path.join(projectRoot, 'public', 'erreur.html'));
+      return;
+    }
     response.status(httpError.status).json({
       error: {
         code: httpError.code,

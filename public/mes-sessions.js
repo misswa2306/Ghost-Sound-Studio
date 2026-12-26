@@ -1,149 +1,90 @@
+import {
+  api, confirmAction, describeSession, el, formatDate, formatPrice, goToLogin, googleCalendarUrl,
+  sessionEnd, setNotice, statusLabels, studioNow, typeLabels
+} from './ui.js';
+
 const upcomingList = document.querySelector('#upcoming-list');
 const pastList = document.querySelector('#past-list');
 const pageMessage = document.querySelector('#page-message');
-const upcomingEmpty = document.querySelector('#upcoming-empty');
-const pastEmpty = document.querySelector('#past-empty');
-const emptyCta = document.querySelector('#empty-cta');
-const operationMessage = document.querySelector('#operation-message');
-const labels = {
-  pending: 'En attente',
-  confirmed: 'Confirmée',
-  rejected: 'Refusée',
-  cancelled: 'Annulée',
-  completed: 'Terminée'
-};
+const cancelHelp = document.querySelector('#cancel-help');
 let bookings = [];
 
-function createText(tag, className, value) {
-  const element = document.createElement(tag);
-  if (className) element.className = className;
-  element.textContent = value;
-  return element;
+function isUpcoming(booking) {
+  if (!['pending', 'confirmed'].includes(booking.status)) return false;
+  if (booking.type !== 'studio') return true;
+  const now = studioNow();
+  const end = sessionEnd(booking);
+  return `${end.date} ${end.time}` > `${now.date} ${now.time}`;
 }
 
 function createCard(booking, upcoming) {
-  const card = document.createElement('article');
-  card.className = 'booking-card';
-  const heading = document.createElement('div');
-  heading.className = 'booking-heading';
-  heading.append(
-    createText('h3', '', booking.type === 'studio' ? 'Session studio' : 'Mix à distance'),
-    createText('span', `status-badge status-${booking.status}`, labels[booking.status] ?? booking.status)
-  );
-  const details = document.createElement('div');
-  details.className = 'booking-details';
-  if (booking.type === 'studio') {
-    details.append(
-      createText('span', '', `${booking.date} à ${booking.startTime}`),
-      createText('span', '', `Durée : ${booking.durationHours} h`),
-      createText('span', '', `Prix : ${booking.totalPrice} $`)
+  const isStudio = booking.type === 'studio';
+  const actions = el('div', { className: 'actions' });
+  if (upcoming && isStudio) {
+    actions.append(
+      el('a', { className: 'link', href: googleCalendarUrl(booking), target: '_blank', rel: 'noopener noreferrer', textContent: 'Ajouter à Google Agenda' }),
+      el('a', { className: 'link', href: `/api/bookings/${encodeURIComponent(booking.id)}/ics`, textContent: 'Autre agenda (.ics)' })
     );
-  } else {
-    details.append(createText('span', '', 'Date à convenir · Pas de durée'), createText('span', '', `Prix : ${booking.totalPrice} $`));
   }
-  card.append(heading, details);
-
-  const actions = document.createElement('div');
-  actions.className = 'booking-actions';
-  if (booking.type === 'studio') {
-    const calendar = document.createElement('a');
-    calendar.className = 'calendar-link';
-    calendar.href = `/api/bookings/${encodeURIComponent(booking.id)}/ics`;
-    calendar.textContent = 'Ajouter au calendrier (.ics)';
-    actions.append(calendar);
+  if (upcoming && !isStudio) {
+    actions.append(el('a', { className: 'link', href: 'https://www.instagram.com/mixedbyvoid/', target: '_blank', rel: 'noopener noreferrer', textContent: 'Écrire à Void pour envoyer tes pistes' }));
   }
   if (upcoming && booking.status === 'pending') {
-    const cancel = document.createElement('button');
-    cancel.type = 'button';
-    cancel.className = 'cancel-button';
-    cancel.textContent = 'Annuler';
+    const cancel = el('button', { type: 'button', className: 'btn btn-danger btn-small', textContent: 'Annuler la demande' });
     cancel.addEventListener('click', () => void cancelBooking(booking, cancel));
     actions.append(cancel);
   }
-  if (actions.childElementCount) card.append(actions);
-  return card;
+  return el('article', { className: 'booking' },
+    el('div', {},
+      el('h3', { textContent: isStudio ? formatDate(booking.date, true) : typeLabels.remote_mix }),
+      el('p', { textContent: isStudio ? `Session studio · ${describeSession(booking)}` : 'Paiement par virement Interac' }),
+      el('p', { textContent: `Total : ${formatPrice(booking.totalPrice)}` }),
+      booking.notes ? el('p', { textContent: `Notes : ${booking.notes}` }) : null),
+    el('span', { className: `status status-${booking.status}`, textContent: statusLabels[booking.status] ?? booking.status }),
+    actions.childElementCount ? actions : null);
 }
 
 function render() {
-  const upcoming = bookings.filter((booking) => ['pending', 'confirmed'].includes(booking.status));
-  const past = bookings.filter((booking) => ['completed', 'cancelled', 'rejected'].includes(booking.status));
-  upcomingList.replaceChildren(...upcoming.map((booking) => createCard(booking, true)));
-  pastList.replaceChildren(...past.map((booking) => createCard(booking, false)));
-  upcomingEmpty.hidden = upcoming.length > 0;
-  pastEmpty.hidden = past.length > 0;
-  emptyCta.hidden = bookings.length > 0;
-  pageMessage.hidden = true;
+  const sortKey = (booking) => `${booking.date ?? '9999-12-31'} ${booking.startTime ?? ''}`;
+  const upcoming = bookings.filter(isUpcoming).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+  const past = bookings.filter((booking) => !isUpcoming(booking));
+  const fill = (list, items, isUpcomingList, emptyText) => list.replaceChildren(...(items.length
+    ? items.map((booking) => createCard(booking, isUpcomingList))
+    : [el('p', { className: 'empty', textContent: emptyText })]));
+  fill(upcomingList, upcoming, true, 'Aucune session prévue pour le moment.');
+  fill(pastList, past, false, 'Tes sessions passées et tes demandes annulées apparaîtront ici.');
+  cancelHelp.hidden = !upcoming.some((booking) => booking.status === 'confirmed');
 }
 
 async function cancelBooking(booking, button) {
-  if (!window.confirm('Annuler cette demande de réservation ?')) return;
+  const accepted = await confirmAction({
+    title: 'Annuler la demande',
+    message: 'L’heure redeviendra libre pour les autres. Tu pourras faire une nouvelle demande.',
+    confirmLabel: 'Annuler la demande',
+    danger: true
+  });
+  if (!accepted) return;
   button.disabled = true;
-  operationMessage.hidden = true;
   try {
-    const response = await fetch(`/api/bookings/${encodeURIComponent(booking.id)}/cancel`, {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { Accept: 'application/json' }
-    });
-    const result = await response.json();
-    if (response.status === 401) {
-      window.location.replace('/auth?mode=login');
+    const result = await api(`/api/bookings/${encodeURIComponent(booking.id)}/cancel`, { method: 'POST' });
+    booking.status = result.booking.status;
+    render();
+    setNotice(pageMessage, 'Ta demande est annulée.');
+  } catch (error) {
+    if (error.status === 401) {
+      goToLogin('/mes-sessions');
       return;
     }
-    if (!response.ok) throw new Error(result?.error?.message ?? 'Impossible d’annuler cette demande.');
-    booking.status = result.booking.status;
-    operationMessage.textContent = 'Demande annulée. Elle apparaît dans les sessions passées.';
-    operationMessage.classList.remove('is-error');
-    operationMessage.hidden = false;
-    render();
-  } catch (error) {
-    operationMessage.textContent = error.message || 'Impossible d’annuler cette demande.';
-    operationMessage.classList.add('is-error');
-    operationMessage.hidden = false;
+    setNotice(pageMessage, error.message, true);
     button.disabled = false;
   }
 }
 
-async function loadSessions() {
-  try {
-    const sessionResponse = await fetch('/api/auth/me', {
-      credentials: 'same-origin',
-      headers: { Accept: 'application/json' }
-    });
-    const session = await sessionResponse.json();
-    if (sessionResponse.status === 401) {
-      window.location.replace('/auth?mode=login');
-      return;
-    }
-    if (!sessionResponse.ok) throw new Error(session?.error?.message ?? 'Impossible de vérifier ta session.');
-    const user = session?.authenticated === true
-      && typeof session.user?.id === 'string'
-      && session.user.id.length > 0
-      && typeof session.user.email === 'string'
-      && session.user.email.length > 0
-      ? session.user
-      : null;
-    if (!user) {
-      window.location.replace('/auth?mode=login');
-      return;
-    }
-
-    const response = await fetch('/api/bookings/me', {
-      credentials: 'same-origin',
-      headers: { Accept: 'application/json' }
-    });
-    const result = await response.json();
-    if (response.status === 401) {
-      window.location.replace('/auth?mode=login');
-      return;
-    }
-    if (!response.ok) throw new Error(result?.error?.message ?? 'Impossible de charger tes sessions.');
-    bookings = result.bookings;
-    render();
-  } catch (error) {
-    pageMessage.textContent = error.message || 'Impossible de charger tes sessions.';
-    pageMessage.classList.add('is-error');
-  }
+try {
+  bookings = (await api('/api/bookings/me')).bookings;
+  setNotice(pageMessage);
+  render();
+} catch (error) {
+  if (error.status === 401) goToLogin('/mes-sessions');
+  else setNotice(pageMessage, error.message, true);
 }
-
-loadSessions();

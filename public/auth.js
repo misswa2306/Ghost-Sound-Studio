@@ -2,7 +2,7 @@ import { prepareAvatarFile } from './avatar-image.js';
 
 const $ = (selector) => document.querySelector(selector);
 const params = new URLSearchParams(window.location.search);
-const requestedMode = ['login', 'register', 'profile'].includes(params.get('mode'))
+const requestedMode = ['login', 'register', 'profile', 'forgot', 'reset'].includes(params.get('mode'))
   ? params.get('mode')
   : 'login';
 const requestedNext = params.get('next');
@@ -10,8 +10,7 @@ const continueToBooking = requestedNext === 'booking';
 const requestedBookingService = ['studio', 'remote'].includes(params.get('service'))
   ? params.get('service')
   : '';
-const returnTo = ['/profil', '/mes-sessions', '/changer-mot-de-passe'].includes(requestedNext) ? requestedNext : '';
-const profileEditRequested = params.get('edit') === '1';
+const returnTo = ['/profil', '/mes-sessions', '/changer-mot-de-passe', '/admin'].includes(requestedNext) ? requestedNext : '';
 const bookingReturnUrl = () => `/?openBooking=1${requestedBookingService ? `&service=${requestedBookingService}` : ''}`;
 
 const elements = {
@@ -26,14 +25,14 @@ const elements = {
   passwordMatchError: $('#password-match-error'),
   createLink: $('#create-account-link'),
   loginLink: $('#login-link'),
+  forgot: $('#forgot-form'),
+  forgotLink: $('#forgot-link'),
+  reset: $('#reset-form'),
   profile: $('#profile-step'),
   notice: $('#auth-notice'),
-  security: $('#security-note'),
   loginButton: $('#login-form button[type="submit"]'),
   registerButton: $('#register-form button[type="submit"]'),
-  profileButton: $('#profile-form button[type="submit"]'),
-  profileSubmit: $('#profile-submit'),
-  profileEditCancel: $('#profile-edit-cancel')
+  profileButton: $('#profile-form button[type="submit"]')
 };
 
 const authReturn = continueToBooking
@@ -43,6 +42,10 @@ const authReturn = continueToBooking
     : '';
 elements.createLink.href = `/auth?mode=register${authReturn}`;
 elements.loginLink.href = `/auth?mode=login${authReturn}`;
+
+// Le jeton est après le # : il n'est jamais envoyé dans les journaux du serveur.
+const resetToken = new URLSearchParams(window.location.hash.slice(1)).get('token') ?? '';
+if (resetToken) window.history.replaceState(null, '', '/auth?mode=reset');
 
 let previewUrl = '';
 let registrationSubmitAttempted = false;
@@ -104,66 +107,51 @@ function setBusy(button, busy, label) {
 function hideAllScreens() {
   elements.account.hidden = true;
   elements.profile.hidden = true;
-  elements.security.hidden = true;
   elements.track.hidden = true;
 }
 
-function updateStepTrack(step) {
-  const order = ['account', 'profile'];
-  const activeIndex = order.indexOf(step);
+/** Affiche un seul formulaire du compte, avec les liens qui vont avec. */
+function showAccountForm(form, title, subtitle) {
+  hideAllScreens();
+  elements.account.hidden = false;
+  for (const candidate of [elements.login, elements.register, elements.forgot, elements.reset]) {
+    candidate.hidden = candidate !== form;
+  }
+  elements.createLink.hidden = form !== elements.login;
+  elements.forgotLink.hidden = form !== elements.login;
+  elements.loginLink.hidden = form === elements.login;
+  elements.loginLink.textContent = form === elements.register ? 'J’ai déjà un compte' : 'Retour à la connexion';
+  elements.title.textContent = title;
+  elements.subtitle.textContent = subtitle;
+  setNotice();
+}
+
+function showStepNumber(step) {
+  elements.track.hidden = false;
   document.querySelectorAll('[data-step-indicator]').forEach((indicator) => {
-    const index = order.indexOf(indicator.dataset.stepIndicator);
-    indicator.classList.toggle('is-current', index === activeIndex);
-    indicator.classList.toggle('is-complete', index < activeIndex);
+    indicator.hidden = indicator.dataset.stepIndicator !== step;
   });
 }
 
 function setRegisterStep(step) {
-  hideAllScreens();
-  elements.track.hidden = false;
-  elements.security.hidden = false;
-  elements.title.textContent = 'Créer ton compte';
-  elements.subtitle.textContent = 'Ton profil, en quelques étapes.';
-  updateStepTrack(step);
-
   if (step === 'account') {
-    elements.account.hidden = false;
-    elements.login.hidden = true;
-    elements.register.hidden = false;
-    elements.createLink.hidden = true;
-    elements.loginLink.hidden = false;
+    showAccountForm(elements.register, 'Crée ton compte', 'Une adresse courriel et un mot de passe suffisent pour commencer.');
   } else {
-    elements.profile.hidden = false;
-    elements.loginLink.hidden = true;
+    showProfileStep();
   }
+  showStepNumber(step);
+}
+
+function showProfileStep() {
+  hideAllScreens();
+  elements.profile.hidden = false;
+  elements.title.textContent = 'Ton profil';
+  elements.subtitle.textContent = 'Void utilise ces informations pour préparer ta session.';
   setNotice();
 }
 
 function setLoginScreen() {
-  hideAllScreens();
-  elements.account.hidden = false;
-  elements.login.hidden = false;
-  elements.register.hidden = true;
-  elements.createLink.hidden = false;
-  elements.loginLink.hidden = true;
-  elements.title.textContent = 'Connexion';
-  elements.subtitle.textContent = 'Connecte-toi pour réserver tes sessions.';
-  elements.security.hidden = true;
-  setNotice();
-}
-
-function showProfileEdit(user) {
-  hideAllScreens();
-  populateProfileForm(user);
-  elements.profile.hidden = false;
-  elements.profileEditCancel.hidden = false;
-  elements.profileSubmit.firstChild.textContent = 'Enregistrer les modifications ';
-  elements.security.hidden = false;
-  elements.title.textContent = 'Modifier mon profil';
-  elements.subtitle.textContent = 'Mets à jour ton nom et ton avatar.';
-  $('#profile-step h3').textContent = 'Modifier mon profil';
-  $('#profile-step .step-copy p').textContent = 'Modifie ton nom, ton nom d’artiste ou ton avatar.';
-  setNotice();
+  showAccountForm(elements.login, 'Connexion', 'Connecte-toi pour réserver et suivre tes sessions.');
 }
 
 function clearRegistrationState() {
@@ -249,7 +237,6 @@ elements.register.addEventListener('submit', async (event) => {
 
 const avatarFile = $('#avatar-file');
 const avatarPreview = $('#avatar-preview');
-const avatarUploadLabel = $('#avatar-upload-label');
 const avatarChoices = [...document.querySelectorAll('input[name="avatarChoice"]')];
 let selectedAvatarChoice = avatarChoices.find((choice) => choice.checked) ?? avatarChoices[0];
 
@@ -261,7 +248,6 @@ function showAvatarChoice(choice) {
   selectedAvatarChoice = choice;
   choice.checked = true;
   avatarPreview.src = choice.parentElement.querySelector('img').src;
-  avatarUploadLabel.classList.remove('is-custom');
 }
 
 function populateProfileForm(user) {
@@ -281,7 +267,6 @@ function populateProfileForm(user) {
     selectedAvatarFile = null;
     avatarFile.value = '';
     avatarPreview.src = user.avatarUrl || '/avatars/orbit.svg';
-    avatarUploadLabel.classList.add('is-custom');
   }
 }
 
@@ -321,8 +306,50 @@ avatarFile.addEventListener('change', async () => {
   avatarChoices.forEach((choice) => {
     choice.checked = false;
   });
-  avatarUploadLabel.classList.add('is-custom');
   setNotice();
+});
+
+elements.forgot.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = elements.forgot.querySelector('button[type="submit"]');
+  setNotice();
+  setBusy(button, true, 'Envoi…');
+  try {
+    await api('/api/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email: new FormData(elements.forgot).get('email') })
+    });
+    elements.forgot.hidden = true;
+    setNotice('Si un compte existe avec cette adresse, le lien vient de partir. Regarde aussi tes courriels indésirables.');
+  } catch (error) {
+    setNotice(error.message, true);
+  } finally {
+    setBusy(button, false);
+  }
+});
+
+elements.reset.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = elements.reset.querySelector('button[type="submit"]');
+  const form = new FormData(elements.reset);
+  if (form.get('password') !== form.get('confirmPassword')) {
+    setNotice('Les mots de passe ne correspondent pas.', true);
+    return;
+  }
+  setNotice();
+  setBusy(button, true, 'Enregistrement…');
+  try {
+    await api('/api/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ token: resetToken, password: form.get('password'), confirmPassword: form.get('confirmPassword') })
+    });
+    setLoginScreen();
+    setNotice('Ton mot de passe est changé. Connecte-toi avec le nouveau.');
+  } catch (error) {
+    setNotice(error.message, true);
+  } finally {
+    setBusy(button, false);
+  }
 });
 
 elements.profile.addEventListener('submit', async (event) => {
@@ -352,11 +379,16 @@ elements.profile.addEventListener('submit', async (event) => {
   }
 });
 
-elements.profileEditCancel.addEventListener('click', () => {
-  window.location.assign('/');
-});
-
 async function initialize() {
+  if (requestedMode === 'forgot') {
+    showAccountForm(elements.forgot, 'Mot de passe oublié', 'Entre ton adresse courriel. Tu recevras un lien pour choisir un nouveau mot de passe.');
+    return;
+  }
+  if (requestedMode === 'reset') {
+    showAccountForm(elements.reset, 'Nouveau mot de passe', 'Choisis ton nouveau mot de passe.');
+    return;
+  }
+
   if (requestedMode === 'login') {
     setLoginScreen();
     try {
@@ -392,13 +424,8 @@ async function initialize() {
         return;
       }
       if (!user.profileSetupCompleted) {
-        hideAllScreens();
-        elements.profile.hidden = false;
-        elements.security.hidden = false;
-        elements.title.textContent = 'Configure ton profil';
-        elements.subtitle.textContent = 'Complète les informations de ton profil.';
-      } else if (profileEditRequested) {
-        showProfileEdit(user);
+        populateProfileForm(user);
+        showProfileStep();
       } else if (continueToBooking) {
         window.location.replace(bookingReturnUrl());
       } else {

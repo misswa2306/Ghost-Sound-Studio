@@ -11,7 +11,7 @@ import { createSqliteDatabase } from '../src/database.mjs';
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const migrationsRoot = path.join(projectRoot, 'db', 'migrations');
 
-async function createFixture() {
+async function createFixture({ googleCalendar = null } = {}) {
   const uploadsRoot = await mkdtemp(path.join(os.tmpdir(), 'gss-booking-test-'));
   const nativeDatabase = new Database(':memory:');
   nativeDatabase.pragma('foreign_keys = ON');
@@ -19,6 +19,7 @@ async function createFixture() {
   await database.exec(await readFile(path.join(migrationsRoot, '001-auth.sql'), 'utf8'));
   await database.exec(await readFile(path.join(migrationsRoot, '002-bookings.sql'), 'utf8'));
   await database.exec(await readFile(path.join(migrationsRoot, '003-booking-workflow.sql'), 'utf8'));
+  await database.exec(await readFile(path.join(migrationsRoot, '005-booking-google-calendar.sql'), 'utf8'));
   const userIds = ['artist-one', 'artist-two'];
   for (const id of userIds) {
     await database.run(`
@@ -29,7 +30,7 @@ async function createFixture() {
 
   return {
     database,
-    service: new BookingService({ database }),
+    service: new BookingService({ database, googleCalendar }),
     uploadsRoot,
     userIds,
     async cleanup() {
@@ -58,7 +59,6 @@ test('creates a studio booking at the server-calculated rate and lists it only f
     await fixture.cleanup();
   }
 });
-
 test('enforces studio duration limits and rejects overlapping bookings', async () => {
   const fixture = await createFixture();
   try {
@@ -96,13 +96,67 @@ test('enforces studio duration limits and rejects overlapping bookings', async (
     );
     const maximumDurationBooking = await fixture.service.createStudioBooking(fixture.userIds[1], {
       date: '2099-04-16',
-      startTime: '08:00',
+      startTime: '10:00',
       durationHours: '10',
       notes: ''
     });
     assert.equal(maximumDurationBooking.durationHours, 10);
     assert.equal(maximumDurationBooking.totalPrice, 600);
     assert.equal((await fixture.service.listUserBookings(fixture.userIds[0])).length, 1);
+  } finally {
+    await fixture.cleanup();
+  }
+});
+
+test('merges database and Google busy intervals and checks the requested duration', async () => {
+  const calendar = {
+    enabled: true,
+    async listBusyIntervals() {
+      return [{
+        eventId: 'personal-block',
+        start: new Date('2099-04-15T18:00:00.000Z'),
+        end: new Date('2099-04-15T20:00:00.000Z')
+      }];
+    }
+  };
+  const fixture = await createFixture({ googleCalendar: calendar });
+  try {
+    await fixture.service.createStudioBooking(fixture.userIds[0], {
+      date: '2099-04-15',
+      startTime: '10:00',
+      durationHours: '2',
+      notes: ''
+    });
+
+    const availability = await fixture.service.getAvailability({ date: '2099-04-15' });
+    assert.deepEqual(availability.busy, [
+      { start: '10:00', end: '12:00', source: 'site' },
+      { start: '14:00', end: '16:00', source: 'google' }
+    ]);
+    assert.equal((await fixture.service.getAvailability({
+      date: '2099-04-15',
+      startTime: '11:00',
+      durationHours: '2'
+    })).available, false);
+    assert.equal((await fixture.service.getAvailability({
+      date: '2099-04-15',
+      startTime: '13:00',
+      durationHours: '2'
+    })).available, false);
+    assert.equal((await fixture.service.getAvailability({
+      date: '2099-04-15',
+      startTime: '16:00',
+      durationHours: '2'
+    })).available, true);
+    await assert.rejects(
+      () => fixture.service.createStudioBooking(fixture.userIds[1], {
+        date: '2099-04-15',
+        startTime: '15:00',
+        durationHours: '2',
+        notes: ''
+      }),
+      /Google Calendar|agenda du studio/
+    );
   } finally {
     await fixture.cleanup();
   }
@@ -291,6 +345,171 @@ test('booking status updates persist without an email delivery integration', asy
     const updated = await fixture.service.updateBookingStatus(booking.id, fixture.userIds[1], { status: 'confirmed' });
     assert.equal(updated.status, 'confirmed');
     assert.equal((await fixture.service.listUserBookings(fixture.userIds[0]))[0].status, 'confirmed');
+  } finally {
+    await fixture.cleanup();
+  }
+});
+
+test('admin confirmation creates and stores a Google event, and cancellation deletes it', async () => {
+  const calls = { created: [], deleted: [] };
+  const calendar = {
+    enabled: true,
+    async listBusyIntervals() {
+      return [];
+    },
+    async createStudioEvent(booking, client) {
+      calls.created.push({ booking, client });
+      return 'google-event-123';
+    },
+    async deleteEvent(eventId) {
+      calls.deleted.push(eventId);
+    }
+  };
+  const fixture = await createFixture({ googleCalendar: calendar });
+  try {
+    await fixture.database.run(
+      'UPDATE users SET display_name = ?, artist_name = ?, phone = ? WHERE id = ?',
+      'Artist Display',
+      'Artist Name',
+      '555-0100',
+      fixture.userIds[0]
+    );
+    const booking = await fixture.service.createStudioBooking(fixture.userIds[0], {
+      date: '2099-06-01',
+      startTime: '13:00',
+      durationHours: '2',
+      notes: 'Enregistrer un single.'
+    });
+
+    await fixture.service.updateBookingStatus(booking.id, fixture.userIds[1], { status: 'confirmed' });
+
+    assert.equal(calls.created.length, 1);
+    assert.equal(calls.created[0].client.artist_name, 'Artist Name');
+    assert.equal(calls.created[0].client.email, 'artist-one@example.com');
+    assert.equal(
+      (await fixture.database.get('SELECT google_event_id FROM bookings WHERE id = ?', booking.id)).google_event_id,
+      'google-event-123'
+    );
+
+    await fixture.service.updateBookingStatus(booking.id, fixture.userIds[1], { status: 'cancelled' });
+
+    assert.deepEqual(calls.deleted, ['google-event-123']);
+    assert.equal(
+      (await fixture.database.get('SELECT google_event_id FROM bookings WHERE id = ?', booking.id)).google_event_id,
+      null
+    );
+  } finally {
+    await fixture.cleanup();
+  }
+});
+
+test('admin confirmation rechecks external busy events before creating a studio event', async () => {
+  let eventCreationCount = 0;
+  const fixture = await createFixture();
+  try {
+    const booking = await fixture.service.createStudioBooking(fixture.userIds[0], {
+      date: '2099-06-01',
+      startTime: '13:00',
+      durationHours: '2',
+      notes: ''
+    });
+    fixture.service.googleCalendar = {
+      enabled: true,
+      async listBusyIntervals() {
+        return [{
+          eventId: 'new-google-block',
+          start: new Date('2099-06-01T17:00:00.000Z'),
+          end: new Date('2099-06-01T19:00:00.000Z')
+        }];
+      },
+      async createStudioEvent() {
+        eventCreationCount += 1;
+        return 'unexpected-event';
+      },
+      async deleteEvent() {}
+    };
+
+    await assert.rejects(
+      () => fixture.service.updateBookingStatus(booking.id, fixture.userIds[1], { status: 'confirmed' }),
+      /occupé dans Google Calendar/
+    );
+    assert.equal(eventCreationCount, 0);
+    assert.equal((await fixture.service.listUserBookings(fixture.userIds[0]))[0].status, 'pending');
+  } finally {
+    await fixture.cleanup();
+  }
+});
+
+test('admin confirmation ignores the deterministic event from an interrupted prior attempt', async () => {
+  let eventCreated = false;
+  const fixture = await createFixture();
+  try {
+    const booking = await fixture.service.createStudioBooking(fixture.userIds[0], {
+      date: '2099-06-01',
+      startTime: '13:00',
+      durationHours: '2',
+      notes: ''
+    });
+    const eventId = `gss${booking.id.replaceAll('-', '')}`;
+    fixture.service.googleCalendar = {
+      enabled: true,
+      getStudioEventId: () => eventId,
+      async listBusyIntervals() {
+        return [{
+          eventId,
+          start: new Date('2099-06-01T17:00:00.000Z'),
+          end: new Date('2099-06-01T19:00:00.000Z')
+        }];
+      },
+      async createStudioEvent() {
+        eventCreated = true;
+        return eventId;
+      },
+      async deleteEvent() {}
+    };
+
+    const confirmed = await fixture.service.updateBookingStatus(
+      booking.id,
+      fixture.userIds[1],
+      { status: 'confirmed' }
+    );
+
+    assert.equal(confirmed.status, 'confirmed');
+    assert.equal(eventCreated, true);
+  } finally {
+    await fixture.cleanup();
+  }
+});
+
+test('failed Google event creation leaves a studio booking pending', async () => {
+  const calendar = {
+    enabled: true,
+    async listBusyIntervals() {
+      return [];
+    },
+    async createStudioEvent() {
+      throw new Error('Google Calendar indisponible.');
+    },
+    async deleteEvent() {}
+  };
+  const fixture = await createFixture({ googleCalendar: calendar });
+  try {
+    const booking = await fixture.service.createStudioBooking(fixture.userIds[0], {
+      date: '2099-06-01',
+      startTime: '13:00',
+      durationHours: '2',
+      notes: ''
+    });
+
+    await assert.rejects(
+      () => fixture.service.updateBookingStatus(booking.id, fixture.userIds[1], { status: 'confirmed' }),
+      /Google Calendar indisponible/
+    );
+    assert.equal((await fixture.service.listUserBookings(fixture.userIds[0]))[0].status, 'pending');
+    assert.deepEqual(
+      await fixture.database.all('SELECT * FROM booking_status_logs WHERE booking_id = ?', booking.id),
+      []
+    );
   } finally {
     await fixture.cleanup();
   }

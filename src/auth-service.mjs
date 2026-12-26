@@ -3,15 +3,24 @@ import { randomBytes } from 'node:crypto';
 import { DEFAULT_AVATARS, saveAvatarUpload } from './avatar-storage.mjs';
 import { HttpError } from './errors.mjs';
 import { enforceRateLimit } from './rate-limit.mjs';
-import { createId, hashSessionToken } from './security.mjs';
+import {
+  createId,
+  createPasswordResetToken,
+  hashSessionToken,
+  isPasswordResetTokenValid,
+  readPasswordResetToken
+} from './security.mjs';
 import {
   avatarChoiceSchema,
   changePasswordSchema,
+  forgotPasswordSchema,
   loginSchema,
   profileSchema,
-  registerSchema
+  registerSchema,
+  resetPasswordSchema
 } from './validation.mjs';
 
+const RESET_LIFETIME_MS = 60 * 60 * 1000;
 const SESSION_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 
 function publicUser(row, adminEmails) {
@@ -44,7 +53,8 @@ async function createSession(database, userId) {
 }
 
 export class AuthService {
-  constructor({ database, secret, adminEmails = [] }) {
+  constructor({ database, secret, adminEmails = [], mailer = null }) {
+    this.mailer = mailer;
     this.database = database;
     this.secret = secret;
     this.adminEmails = new Set(adminEmails.map((email) => email.toLowerCase()));
@@ -56,7 +66,7 @@ export class AuthService {
     await enforceRateLimit(this.database, this.secret, 'register-ip', ipAddress, 10, 60 * 60 * 1000);
 
     if (await this.database.get('SELECT 1 FROM users WHERE email = ?', email)) {
-      throw new HttpError(409, 'email_in_use', 'Un compte existe déjà avec cette adresse e-mail.');
+      throw new HttpError(409, 'email_in_use', 'Un compte existe déjà avec cette adresse courriel.');
     }
     if (this.adminEmails.has(email)) {
       throw new HttpError(403, 'admin_registration_restricted', 'Cette adresse doit être configurée par un administrateur.');
@@ -71,7 +81,7 @@ export class AuthService {
         ON CONFLICT(email) DO NOTHING
       `, createId(), email, passwordHash, now);
       if (!insert.changes) {
-        throw new HttpError(409, 'email_in_use', 'Un compte existe déjà avec cette adresse e-mail.');
+        throw new HttpError(409, 'email_in_use', 'Un compte existe déjà avec cette adresse courriel.');
       }
       const user = await transaction.get('SELECT * FROM users WHERE email = ?', email);
       const sessionToken = await createSession(transaction, user.id);
@@ -91,7 +101,7 @@ export class AuthService {
 
     const user = await this.database.get('SELECT * FROM users WHERE email = ?', email);
     if (!user || !(await argon2.verify(user.password_hash, password))) {
-      throw new HttpError(401, 'invalid_credentials', 'Adresse e-mail ou mot de passe invalide.');
+      throw new HttpError(401, 'invalid_credentials', 'Adresse courriel ou mot de passe invalide.');
     }
     return {
       ok: true,
@@ -167,7 +177,7 @@ export class AuthService {
     };
   }
 
-  async changePassword(userId, input, ipAddress) {
+  async changePassword(userId, input, ipAddress, currentSessionToken = '') {
     const { currentPassword, newPassword } = changePasswordSchema.parse(input);
     await enforceRateLimit(
       this.database,
@@ -185,7 +195,57 @@ export class AuthService {
     }
 
     const passwordHash = await argon2.hash(newPassword, { type: argon2.argon2id });
-    await this.database.run('UPDATE users SET password_hash = ? WHERE id = ?', passwordHash, userId);
+    await this.database.transaction(async (transaction) => {
+      await transaction.run('UPDATE users SET password_hash = ? WHERE id = ?', passwordHash, userId);
+      await transaction.run(
+        'DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?',
+        userId,
+        hashSessionToken(currentSessionToken)
+      );
+    });
+    return { ok: true };
+  }
+
+  async requestPasswordReset(input, ipAddress) {
+    const { email } = forgotPasswordSchema.parse(input);
+    if (!this.mailer?.enabled) {
+      throw new HttpError(503, 'mail_unavailable', 'L’envoi de courriels n’est pas encore activé. Écris à @mixedbyvoid sur Instagram.');
+    }
+    await enforceRateLimit(this.database, this.secret, 'forgot-ip', ipAddress, 10, 60 * 60 * 1000);
+    await enforceRateLimit(this.database, this.secret, 'forgot-email', email, 3, 60 * 60 * 1000);
+
+    // La réponse est la même que le compte existe ou non.
+    const user = await this.database.get('SELECT id, email, password_hash FROM users WHERE email = ?', email);
+    if (user) {
+      const token = createPasswordResetToken(user, this.secret, Date.now() + RESET_LIFETIME_MS);
+      await this.mailer.passwordReset(user.email, token);
+    }
+    return { ok: true };
+  }
+
+  async resetPassword(input, ipAddress) {
+    const { token, password } = resetPasswordSchema.parse(input);
+    await enforceRateLimit(this.database, this.secret, 'reset-ip', ipAddress, 10, 60 * 60 * 1000);
+
+    const reset = readPasswordResetToken(token);
+    const user = await this.database.get('SELECT id, password_hash FROM users WHERE id = ?', reset.userId);
+    if (!isPasswordResetTokenValid(reset, user, this.secret)) {
+      throw new HttpError(400, 'invalid_reset_token', 'Ce lien n’est plus valide. Demande un nouveau lien.');
+    }
+
+    const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
+    await this.database.transaction(async (transaction) => {
+      const update = await transaction.run(
+        'UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?',
+        passwordHash,
+        user.id,
+        user.password_hash
+      );
+      if (!update.changes) {
+        throw new HttpError(400, 'invalid_reset_token', 'Ce lien n’est plus valide. Demande un nouveau lien.');
+      }
+      await transaction.run('DELETE FROM sessions WHERE user_id = ?', user.id);
+    });
     return { ok: true };
   }
 

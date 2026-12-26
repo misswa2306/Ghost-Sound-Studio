@@ -1,9 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { HttpError } from './errors.mjs';
+import {
+  addCalendarDays,
+  formatDateTimeInStudioZone,
+  zonedDateTimeToUtc
+} from './time-zone.mjs';
+import { minutesToTime, openingHoursFor, studioSettings, timeToMinutes } from './studio-settings.mjs';
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+const MONTH_PATTERN = /^\d{4}-(?:0[1-9]|1[0-2])$/;
 const lavalDateTimeFormatter = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Toronto',
   year: 'numeric',
@@ -20,15 +27,29 @@ const validDate = z.string().regex(DATE_PATTERN).refine((value) => {
 
 const notesSchema = z.string().trim().max(2000).optional().default('');
 
+const durationHours = z.coerce.number().int().min(studioSettings.minimumHours).max(studioSettings.maximumHours);
+
 const studioBookingSchema = z.object({
   date: validDate,
   startTime: z.string().regex(TIME_PATTERN, 'Choisis une heure valide.'),
-  durationHours: z.coerce.number().int().min(2).max(10),
+  durationHours,
   notes: notesSchema
 }).strict();
 
 const remoteMixBookingSchema = z.object({
   notes: notesSchema
+}).strict();
+const availabilityQuerySchema = z.object({
+  date: validDate,
+  startTime: z.string().regex(TIME_PATTERN, 'Choisis une heure valide.').optional(),
+  durationHours: durationHours.optional()
+}).strict().refine(
+  (value) => Boolean(value.startTime) === (value.durationHours !== undefined),
+  'L’heure et la durée doivent être fournies ensemble.'
+);
+const calendarQuerySchema = z.object({
+  month: z.string().regex(MONTH_PATTERN, 'Choisis un mois valide.'),
+  durationHours
 }).strict();
 const adminBookingFilterSchema = z.object({
   status: z.enum(['pending', 'confirmed', 'rejected', 'cancelled', 'completed']).optional(),
@@ -57,9 +78,44 @@ function localDateString(parts = lavalDateTimeParts()) {
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
-function timeToMinutes(time) {
-  const [hours, minutes] = time.split(':').map(Number);
-  return hours * 60 + minutes;
+function localInterval(date, startTime, durationHours) {
+  const endMinutes = timeToMinutes(startTime) + durationHours * 60;
+  const endDate = endMinutes >= 24 * 60 ? addCalendarDays(date, 1) : date;
+  const minuteOfDay = endMinutes % (24 * 60);
+  const endTime = `${String(Math.floor(minuteOfDay / 60)).padStart(2, '0')}:${String(minuteOfDay % 60).padStart(2, '0')}`;
+  return {
+    start: zonedDateTimeToUtc(date, startTime),
+    end: zonedDateTimeToUtc(endDate, endTime)
+  };
+}
+
+function overlaps(left, right) {
+  return left.start < right.end && left.end > right.start;
+}
+
+function mergeBusyIntervals(intervals) {
+  const merged = [];
+  for (const interval of intervals.sort((left, right) => left.start - right.start)) {
+    const previous = merged.at(-1);
+    if (!previous || interval.start > previous.end) {
+      merged.push({ ...interval, sources: new Set([interval.source]) });
+      continue;
+    }
+    if (interval.end > previous.end) previous.end = interval.end;
+    previous.sources.add(interval.source);
+    if (interval.eventId) previous.eventId = interval.eventId;
+  }
+  return merged;
+}
+
+function publicBusyInterval(interval) {
+  const start = formatDateTimeInStudioZone(interval.start);
+  const end = formatDateTimeInStudioZone(interval.end);
+  return {
+    start: start.date === end.date ? start.time : `${start.date} ${start.time}`,
+    end: start.date === end.date ? end.time : `${end.date} ${end.time}`,
+    source: [...interval.sources].sort().join('+')
+  };
 }
 
 function publicBooking(row) {
@@ -75,6 +131,31 @@ function publicBooking(row) {
     status: row.status,
     createdAt: row.created_at
   };
+}
+
+function publicClient(row) {
+  return {
+    email: row.email,
+    displayName: row.display_name ?? '',
+    artistName: row.artist_name ?? '',
+    phone: row.phone ?? ''
+  };
+}
+
+function assertWithinOpeningHours(date, startMinutes, durationHours) {
+  const hours = openingHoursFor(date);
+  if (!hours) throw new HttpError(400, 'studio_closed', 'Le studio est fermé ce jour-là.');
+  if (startMinutes < hours.open || startMinutes + durationHours * 60 > hours.close) {
+    const close = hours.close % (24 * 60) === 0 ? 'minuit' : minutesToTime(hours.close % (24 * 60));
+    throw new HttpError(
+      400,
+      'outside_opening_hours',
+      `Le studio est ouvert de ${minutesToTime(hours.open)} à ${close} ce jour-là.`
+    );
+  }
+  if ((startMinutes - hours.open) % studioSettings.slotMinutes !== 0) {
+    throw new HttpError(400, 'invalid_booking_time', 'Choisis une des heures proposées dans le calendrier.');
+  }
 }
 
 function escapeIcsText(value) {
@@ -133,6 +214,8 @@ function createIcs(booking) {
     `DTEND;TZID=America/Toronto:${end}`,
     `SUMMARY:${escapeIcsText('Session studio · Ghost Sound Studio')}`,
     `DESCRIPTION:${escapeIcsText(`Réservation ${statusLabel} · ${booking.duration_hours} h`)}`,
+    `LOCATION:${escapeIcsText(studioSettings.address)}`,
+    `STATUS:${{ pending: 'TENTATIVE', confirmed: 'CONFIRMED', completed: 'CONFIRMED' }[booking.status] ?? 'CANCELLED'}`,
     'END:VEVENT',
     'END:VCALENDAR'
   ];
@@ -140,8 +223,119 @@ function createIcs(booking) {
 }
 
 export class BookingService {
-  constructor({ database }) {
+  constructor({ database, googleCalendar = null, mailer = null }) {
+    this.mailer = mailer;
     this.database = database;
+    this.googleCalendar = googleCalendar;
+  }
+
+  async getBusyIntervals(date, database = this.database, excludeBookingId = '', excludeGoogleEventId = '') {
+    // La veille et le lendemain comptent aussi, car une session peut dépasser minuit.
+    const rows = await database.all(`
+      SELECT id, date, start_time, duration_hours
+      FROM bookings
+      WHERE type = 'studio'
+        AND date >= ?
+        AND date <= ?
+        AND status IN ('pending', 'confirmed')
+        AND id <> ?
+    `, addCalendarDays(date, -1), addCalendarDays(date, 1), excludeBookingId);
+    const intervals = rows.map((row) => ({
+      ...localInterval(row.date, row.start_time, row.duration_hours),
+      source: 'site'
+    }));
+
+    if (this.googleCalendar?.enabled) {
+      const calendarIntervals = await this.googleCalendar.listBusyIntervals(date, addCalendarDays(date, 1));
+      intervals.push(...calendarIntervals
+        .filter((interval) => interval.eventId !== excludeGoogleEventId)
+        .map((interval) => ({
+          start: interval.start,
+          end: interval.end,
+          eventId: interval.eventId,
+          source: 'google'
+        })));
+    }
+    return mergeBusyIntervals(intervals);
+  }
+
+  async getAvailability(query) {
+    const { date, startTime, durationHours } = availabilityQuerySchema.parse(query);
+    const busyIntervals = await this.getBusyIntervals(date);
+    const day = {
+      start: zonedDateTimeToUtc(date, '00:00'),
+      end: zonedDateTimeToUtc(addCalendarDays(date, 1), '00:00')
+    };
+    let conflicts = [];
+    if (startTime) {
+      let requestedInterval;
+      try {
+        requestedInterval = localInterval(date, startTime, durationHours);
+      } catch (error) {
+        throw new HttpError(400, 'invalid_booking_time', error.message);
+      }
+      conflicts = busyIntervals.filter((interval) => overlaps(interval, requestedInterval));
+    }
+    return {
+      date,
+      available: conflicts.length === 0,
+      busy: busyIntervals.filter((interval) => overlaps(interval, day)).map(publicBusyInterval),
+      conflicts: conflicts.map(publicBusyInterval)
+    };
+  }
+
+  /** Heures de début libres pour chaque jour d'un mois, selon la durée voulue. */
+  async getMonthCalendar(query, now = new Date()) {
+    const { month, durationHours } = calendarQuerySchema.parse(query);
+    const parts = lavalDateTimeParts(now);
+    const today = localDateString(parts);
+    const nowMinutes = Number(parts.hour) * 60 + Number(parts.minute);
+    const [year, monthNumber] = month.split('-').map(Number);
+    const dayCount = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+    const dates = Array.from({ length: dayCount }, (_, index) => `${month}-${String(index + 1).padStart(2, '0')}`);
+    const calendar = { month, today, durationHours };
+    if (dates.at(-1) < today) {
+      return { ...calendar, days: dates.map((date) => ({ date, status: 'past', slots: [] })) };
+    }
+
+    const firstDate = addCalendarDays(dates[0], -1);
+    const lastDate = addCalendarDays(dates.at(-1), 1);
+    const rows = await this.database.all(`
+      SELECT date, start_time, duration_hours
+      FROM bookings
+      WHERE type = 'studio' AND date >= ? AND date <= ? AND status IN ('pending', 'confirmed')
+    `, firstDate, lastDate);
+    const busy = rows.map((row) => localInterval(row.date, row.start_time, row.duration_hours));
+    if (this.googleCalendar?.enabled) {
+      busy.push(...await this.googleCalendar.listBusyIntervals(firstDate, lastDate));
+    }
+
+    const days = dates.map((date) => {
+      if (date < today) return { date, status: 'past', slots: [] };
+      const hours = openingHoursFor(date);
+      if (!hours) return { date, status: 'closed', slots: [] };
+      const slots = [];
+      const lastStart = hours.close - durationHours * 60;
+      for (let start = hours.open; start <= lastStart && start < 24 * 60; start += studioSettings.slotMinutes) {
+        if (date === today && start <= nowMinutes) continue;
+        let interval;
+        try {
+          interval = localInterval(date, minutesToTime(start), durationHours);
+        } catch {
+          continue; // Heure sautée lors du passage à l'heure avancée.
+        }
+        if (!busy.some((other) => overlaps(other, interval))) slots.push(minutesToTime(start));
+      }
+      return { date, status: slots.length ? 'open' : 'full', slots };
+    });
+    return { ...calendar, days };
+  }
+
+  async getClient(userId) {
+    return publicClient(await this.database.get(
+      'SELECT email, display_name, artist_name, phone FROM users WHERE id = ?',
+      userId
+    ));
   }
 
   async createStudioBooking(userId, input) {
@@ -153,9 +347,12 @@ export class BookingService {
     }
 
     const startMinutes = timeToMinutes(booking.startTime);
-    const endMinutes = startMinutes + booking.durationHours * 60;
-    if (endMinutes > 24 * 60) {
-      throw new HttpError(400, 'invalid_booking_time', 'La séance doit se terminer avant minuit.');
+    assertWithinOpeningHours(booking.date, startMinutes, booking.durationHours);
+    let requestedInterval;
+    try {
+      requestedInterval = localInterval(booking.date, booking.startTime, booking.durationHours);
+    } catch (error) {
+      throw new HttpError(400, 'invalid_booking_time', error.message);
     }
     if (booking.date === today && startMinutes <= Number(now.hour) * 60 + Number(now.minute)) {
       throw new HttpError(400, 'invalid_booking_time', 'Choisis une heure future à Laval.');
@@ -163,23 +360,12 @@ export class BookingService {
 
     const bookingRow = await this.database.transaction(async (transaction) => {
       if (transaction.dialect === 'postgres') {
-        await transaction.get('SELECT pg_advisory_xact_lock(hashtext(?))', `studio-bookings:${booking.date}`);
+        // Verrou commun à toutes les dates : une session de nuit touche deux jours.
+        await transaction.get('SELECT pg_advisory_xact_lock(hashtext(?))', 'studio-bookings');
       }
-      const existing = await transaction.all(`
-        SELECT start_time, duration_hours
-        FROM bookings
-        WHERE type = 'studio'
-          AND date = ?
-          AND status IN ('pending', 'confirmed')
-      `, booking.date);
-
-      const overlaps = existing.some((row) => {
-        const existingStart = timeToMinutes(row.start_time);
-        const existingEnd = existingStart + row.duration_hours * 60;
-        return existingStart < endMinutes && existingEnd > startMinutes;
-      });
-      if (overlaps) {
-        throw new HttpError(409, 'booking_slot_taken', 'Ce créneau chevauche déjà une demande de réservation.');
+      const busyIntervals = await this.getBusyIntervals(booking.date, transaction);
+      if (busyIntervals.some((interval) => overlaps(interval, requestedInterval))) {
+        throw new HttpError(409, 'booking_slot_taken', 'Ce créneau chevauche déjà une indisponibilité dans l’agenda du studio.');
       }
 
       const id = randomUUID();
@@ -195,14 +381,19 @@ export class BookingService {
         booking.date,
         booking.startTime,
         booking.durationHours,
-        booking.durationHours * 60,
+        booking.durationHours * studioSettings.hourlyRate,
         booking.notes,
         createdAt
       );
       return transaction.get('SELECT * FROM bookings WHERE id = ?', id);
     });
 
-    return publicBooking(bookingRow);
+    return this.announceRequest(publicBooking(bookingRow), userId);
+  }
+
+  async announceRequest(booking, userId) {
+    if (this.mailer?.enabled) await this.mailer.bookingRequested(booking, await this.getClient(userId));
+    return booking;
   }
 
   async createRemoteMixBooking(userId, input) {
@@ -213,10 +404,13 @@ export class BookingService {
       INSERT INTO bookings (
         id, user_id, type, date, start_time, duration_hours,
         total_price, notes, file_path, status, created_at
-      ) VALUES (?, ?, 'remote_mix', NULL, NULL, NULL, 80, ?, NULL, 'pending', ?)
-    `, id, userId, booking.notes, createdAt);
+      ) VALUES (?, ?, 'remote_mix', NULL, NULL, NULL, ?, ?, NULL, 'pending', ?)
+    `, id, userId, studioSettings.remoteMixPrice, booking.notes, createdAt);
 
-    return publicBooking(await this.database.get('SELECT * FROM bookings WHERE id = ?', id));
+    return this.announceRequest(
+      publicBooking(await this.database.get('SELECT * FROM bookings WHERE id = ?', id)),
+      userId
+    );
   }
 
   async listUserBookings(userId) {
@@ -242,7 +436,11 @@ export class BookingService {
       await transaction.run("UPDATE bookings SET status = 'cancelled' WHERE id = ?", bookingId);
       return transaction.get('SELECT * FROM bookings WHERE id = ?', bookingId);
     });
-    return publicBooking(bookingRow);
+    const booking = publicBooking(bookingRow);
+    if (this.mailer?.enabled) {
+      await this.mailer.bookingCancelledByClient(booking, await this.getClient(userId));
+    }
+    return booking;
   }
 
   async listAdminBookings(filters = {}) {
@@ -267,12 +465,7 @@ export class BookingService {
     `, ...params);
     return rows.map((row) => ({
       ...publicBooking(row),
-      client: {
-        email: row.email,
-        displayName: row.display_name ?? '',
-        artistName: row.artist_name ?? '',
-        phone: row.phone ?? ''
-      }
+      client: publicClient(row)
     }));
   }
 
@@ -283,7 +476,7 @@ export class BookingService {
         SUM(CASE WHEN status = 'confirmed' THEN 1 ELSE 0 END) AS confirmed,
         SUM(CASE WHEN type = 'studio' THEN 1 ELSE 0 END) AS "studioTotal",
         SUM(CASE WHEN type = 'remote_mix' THEN 1 ELSE 0 END) AS "remoteMixTotal",
-        SUM(CASE WHEN status = 'confirmed' THEN total_price ELSE 0 END) AS "confirmedRevenue"
+        SUM(CASE WHEN status IN ('confirmed', 'completed') THEN total_price ELSE 0 END) AS "confirmedRevenue"
       FROM bookings
     `);
     return Object.fromEntries(Object.entries(row).map(([key, value]) => [key, Number(value ?? 0)]));
@@ -291,29 +484,96 @@ export class BookingService {
 
   async updateBookingStatus(bookingId, adminUserId, input) {
     const { status } = statusUpdateSchema.parse(input);
-    const result = await this.database.transaction(async (transaction) => {
-      const lockClause = transaction.dialect === 'postgres' ? ' FOR UPDATE' : '';
-      const booking = await transaction.get(`
-        SELECT * FROM bookings WHERE id = ?
-        ${lockClause}
-      `, bookingId);
-      if (!booking) throw new HttpError(404, 'booking_not_found', 'Réservation introuvable.');
-      if (!STATUS_TRANSITIONS[booking.status]?.has(status)) {
-        throw new HttpError(400, 'invalid_status_transition', `Transition ${booking.status} → ${status} interdite.`);
-      }
+    let createdEventId = '';
+    let deletedEventBooking = null;
+    try {
+      const result = await this.database.transaction(async (transaction) => {
+        const lockClause = transaction.dialect === 'postgres' ? ' FOR UPDATE' : '';
+        const booking = await transaction.get(`
+          SELECT bookings.*, users.email, users.display_name, users.artist_name, users.phone
+          FROM bookings
+          JOIN users ON users.id = bookings.user_id
+          WHERE bookings.id = ?
+          ${lockClause}
+        `, bookingId);
+        if (!booking) throw new HttpError(404, 'booking_not_found', 'Réservation introuvable.');
+        if (!STATUS_TRANSITIONS[booking.status]?.has(status)) {
+          throw new HttpError(400, 'invalid_status_transition', `Transition ${booking.status} → ${status} interdite.`);
+        }
 
-      const changedAt = Date.now();
-      await transaction.run('UPDATE bookings SET status = ? WHERE id = ?', status, bookingId);
-      await transaction.run(`
-        INSERT INTO booking_status_logs (id, booking_id, admin_user_id, old_status, new_status, created_at)
-        VALUES (?, ?, ?, ?, ?, ?)
-      `, randomUUID(), bookingId, adminUserId, booking.status, status, changedAt);
-      return {
-        booking: await transaction.get('SELECT * FROM bookings WHERE id = ?', bookingId),
-        oldStatus: booking.status
-      };
-    });
-    return { ...publicBooking(result.booking), oldStatus: result.oldStatus };
+        const client = {
+          email: booking.email,
+          display_name: booking.display_name,
+          artist_name: booking.artist_name,
+          phone: booking.phone
+        };
+        let googleEventId = booking.google_event_id;
+        if (
+          status === 'confirmed'
+          && booking.type === 'studio'
+          && this.googleCalendar?.enabled
+          && !googleEventId
+        ) {
+          const eventIdToIgnore = this.googleCalendar.getStudioEventId?.(booking.id) ?? '';
+          const busy = await this.getBusyIntervals(
+            booking.date,
+            transaction,
+            booking.id,
+            eventIdToIgnore
+          );
+          const requestedInterval = localInterval(booking.date, booking.start_time, booking.duration_hours);
+          const overlapsCalendarEvent = busy.some((interval) => (
+            interval.eventId !== booking.google_event_id && overlaps(interval, requestedInterval)
+          ));
+          if (overlapsCalendarEvent) {
+            throw new HttpError(409, 'booking_slot_taken', 'Le créneau est maintenant occupé dans Google Calendar.');
+          }
+          createdEventId = await this.googleCalendar.createStudioEvent(booking, client);
+          googleEventId = createdEventId;
+        }
+        if (status === 'cancelled' && googleEventId && this.googleCalendar?.enabled) {
+          deletedEventBooking = { booking, client };
+          await this.googleCalendar.deleteEvent(googleEventId);
+          googleEventId = null;
+        }
+
+        const changedAt = Date.now();
+        await transaction.run('UPDATE bookings SET status = ? WHERE id = ?', status, bookingId);
+        // La colonne vient de la migration 005 : on n'y touche que si l'agenda Google sert.
+        if (googleEventId !== booking.google_event_id) {
+          await transaction.run('UPDATE bookings SET google_event_id = ? WHERE id = ?', googleEventId, bookingId);
+        }
+        await transaction.run(`
+          INSERT INTO booking_status_logs (id, booking_id, admin_user_id, old_status, new_status, created_at)
+          VALUES (?, ?, ?, ?, ?, ?)
+        `, randomUUID(), bookingId, adminUserId, booking.status, status, changedAt);
+        return {
+          booking: await transaction.get('SELECT * FROM bookings WHERE id = ?', bookingId),
+          client: publicClient(booking),
+          oldStatus: booking.status
+        };
+      });
+      if (this.mailer?.enabled) {
+        await this.mailer.bookingStatusChanged(publicBooking(result.booking), result.client);
+      }
+      return { ...publicBooking(result.booking), oldStatus: result.oldStatus };
+    } catch (error) {
+      if (createdEventId) {
+        try {
+          await this.googleCalendar.deleteEvent(createdEventId);
+        } catch (cleanupError) {
+          console.error('Impossible de supprimer l’événement Google Calendar après l’échec de la transaction :', cleanupError);
+        }
+      }
+      if (deletedEventBooking) {
+        try {
+          await this.googleCalendar.createStudioEvent(deletedEventBooking.booking, deletedEventBooking.client);
+        } catch (restoreError) {
+          console.error('Impossible de restaurer l’événement Google Calendar après l’échec de la transaction :', restoreError);
+        }
+      }
+      throw error;
+    }
   }
 
   async getBookingCalendar(id, requesterId, isAdmin = false) {

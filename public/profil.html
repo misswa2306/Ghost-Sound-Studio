@@ -3,84 +3,71 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#17131d">
+  <meta name="theme-color" content="#0b080e">
   <title>Mon profil | V0!DM1XX</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/profil.css">
+  <link rel="stylesheet" href="/site.css">
 </head>
 <body>
-  <header class="page-header">
-    <a class="brand" href="/" aria-label="V0!DM1XX, accueil">V<i>0</i><em>!</em>DM1XX</a>
-    <a class="back-link" href="/">Retour à l’accueil</a>
+  <header class="site-header">
+    <div class="brand-group">
+      <a class="logo" href="/" aria-label="V0!DM1XX, accueil">V<i>0</i><em>!</em><b>DM1XX</b></a>
+      <span class="beta">Bêta</span>
+    </div>
+    <a class="text-link" href="/">Retour au site</a>
   </header>
-  <main class="profile-page">
-    <section class="profile-panel" aria-labelledby="profile-title">
-      <div class="profile-avatar">
-        <button class="profile-avatar-button" id="avatar-editor-open" type="button" aria-label="Modifier l’avatar" aria-haspopup="dialog" aria-controls="avatar-dialog" disabled>
-          <img id="avatar-preview" src="/avatars/orbit.svg" alt="Avatar actuel">
-          <span class="avatar-edit-badge" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 20h9"/>
-              <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/>
-            </svg>
-          </span>
-        </button>
+  <main class="page page-narrow">
+    <div class="page-head">
+      <div>
+        <h1>Mon profil</h1>
+        <p id="profile-email">Tes informations pour préparer tes sessions.</p>
       </div>
-      <p class="eyebrow">Ghost Sound Studio</p>
-      <h1 id="profile-title">Mon profil</h1>
-      <p class="profile-intro">Modifie ton nom, tes préférences et ton avatar.</p>
-      <p class="notice" id="profile-notice" role="status" aria-live="polite">Chargement du profil…</p>
-      <form id="profile-form" hidden>
-        <div class="field-pair">
-          <label>Ton nom ou pseudo<input name="displayName" maxlength="80" autocomplete="nickname" required></label>
-          <label>Nom d’artiste<input name="artistName" maxlength="80" autocomplete="organization-title" required></label>
-        </div>
-        <label>Téléphone <span class="hint">Optionnel</span><input name="phone" type="tel" maxlength="40" autocomplete="tel"></label>
-        <fieldset>
-          <legend>Préférences de session</legend>
-          <label class="check-label"><input type="checkbox" name="preferences" value="rec_mix_master"> Rec + Mix + Master</label>
-          <label class="check-label"><input type="checkbox" name="preferences" value="remote_mix"> Mix à distance</label>
-        </fieldset>
-        <button class="save-button" type="submit">Enregistrer les modifications</button>
-      </form>
-      <section class="password-section" id="password-section" aria-labelledby="password-title" hidden>
-        <h2 id="password-title">Sécurité du compte</h2>
-        <p>Gère ton mot de passe depuis les paramètres de sécurité.</p>
-        <a class="password-settings-link" href="/changer-mot-de-passe">Changer le mot de passe <span aria-hidden="true">→</span></a>
-      </section>
+      <a class="btn btn-small" href="/mes-sessions">Mes sessions</a>
+    </div>
+    <p class="notice" id="profile-notice" role="status" aria-live="polite">Chargement du profil…</p>
+    <div class="avatar-row">
+      <img class="avatar" id="avatar-preview" src="/avatars/orbit.svg" alt="Avatar actuel">
+      <button class="btn btn-small" id="avatar-editor-open" type="button" aria-haspopup="dialog" disabled>Changer l’avatar</button>
+    </div>
+    <form class="stack" id="profile-form" hidden>
+      <div class="field-pair">
+        <label class="field">Ton nom<input name="displayName" maxlength="80" autocomplete="name" required></label>
+        <label class="field">Nom d’artiste<input name="artistName" maxlength="80" autocomplete="nickname" required></label>
+      </div>
+      <div class="field"><label for="phone">Téléphone <span>Optionnel</span></label><input id="phone" name="phone" type="tel" maxlength="40" autocomplete="tel"></div>
+      <fieldset>
+        <legend>Ce qui t’intéresse</legend>
+        <label class="check"><input type="checkbox" name="preferences" value="rec_mix_master">Session studio</label>
+        <label class="check"><input type="checkbox" name="preferences" value="remote_mix">Mix à distance</label>
+      </fieldset>
+      <div class="actions"><button class="btn btn-primary" type="submit">Enregistrer</button></div>
+    </form>
+    <section class="page-section" id="password-section" hidden>
+      <h2>Mot de passe</h2>
+      <p>Changer ton mot de passe déconnecte tes autres appareils.</p>
+      <a class="link" href="/changer-mot-de-passe">Changer le mot de passe</a>
     </section>
   </main>
-  <dialog class="avatar-dialog" id="avatar-dialog" aria-labelledby="avatar-dialog-title">
-    <section class="avatar-dialog-card">
-      <header class="avatar-dialog-header">
-        <div>
-          <p class="eyebrow">Personnalisation</p>
-          <h2 id="avatar-dialog-title">Changer mon avatar</h2>
-        </div>
-        <button class="avatar-dialog-close" id="avatar-dialog-close" type="button" aria-label="Fermer">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <path d="m18 6-12 12M6 6l12 12"/>
-          </svg>
-        </button>
-      </header>
-      <p class="avatar-dialog-copy">Choisis un avatar ou importe ta propre photo.</p>
-      <div class="avatar-dialog-options" role="group" aria-label="Avatars prédéfinis">
-        <button class="avatar-choice" type="button" data-avatar-choice="orbit" aria-label="Choisir Orbit" aria-pressed="false"><img src="/avatars/orbit.svg" alt=""></button>
-        <button class="avatar-choice" type="button" data-avatar-choice="wave" aria-label="Choisir Wave" aria-pressed="false"><img src="/avatars/wave.svg" alt=""></button>
-        <button class="avatar-choice" type="button" data-avatar-choice="star" aria-label="Choisir Star" aria-pressed="false"><img src="/avatars/star.svg" alt=""></button>
-        <button class="avatar-choice" type="button" data-avatar-choice="mic" aria-label="Choisir Mic" aria-pressed="false"><img src="/avatars/mic.svg" alt=""></button>
-        <button class="avatar-choice" type="button" data-avatar-choice="spark" aria-label="Choisir Spark" aria-pressed="false"><img src="/avatars/spark.svg" alt=""></button>
+  <dialog class="dialog dialog-small" id="avatar-dialog" aria-labelledby="avatar-dialog-title">
+    <div class="dialog-head">
+      <h2 id="avatar-dialog-title">Changer l’avatar</h2>
+      <button class="dialog-close" id="avatar-dialog-close" type="button" aria-label="Fermer">×</button>
+    </div>
+    <div class="dialog-body">
+      <div class="avatar-options" role="group" aria-label="Avatars du site">
+        <button class="avatar-option" type="button" data-avatar-choice="orbit" aria-label="Choisir Orbit" aria-pressed="false"><img src="/avatars/orbit.svg" alt=""></button>
+        <button class="avatar-option" type="button" data-avatar-choice="wave" aria-label="Choisir Wave" aria-pressed="false"><img src="/avatars/wave.svg" alt=""></button>
+        <button class="avatar-option" type="button" data-avatar-choice="star" aria-label="Choisir Star" aria-pressed="false"><img src="/avatars/star.svg" alt=""></button>
+        <button class="avatar-option" type="button" data-avatar-choice="mic" aria-label="Choisir Mic" aria-pressed="false"><img src="/avatars/mic.svg" alt=""></button>
+        <button class="avatar-option" type="button" data-avatar-choice="spark" aria-label="Choisir Spark" aria-pressed="false"><img src="/avatars/spark.svg" alt=""></button>
       </div>
-      <div class="avatar-dialog-upload">
-        <input class="avatar-file-input" id="avatar-file" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Importer une photo">
-        <label class="avatar-import-button" for="avatar-file">Importer une photo</label>
-        <span class="hint">PNG, JPG ou WEBP · 5 Mo maximum</span>
+      <div>
+        <input class="file-input" id="avatar-file" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Importer une photo">
+        <label class="btn btn-small" for="avatar-file">Importer une photo</label>
+        <p class="muted small">PNG, JPG ou WEBP, 5 Mo maximum.</p>
       </div>
-      <p class="avatar-dialog-status" id="avatar-dialog-status" role="status" aria-live="polite" hidden></p>
-    </section>
+      <p class="notice" id="avatar-dialog-status" role="status" aria-live="polite" hidden></p>
+    </div>
   </dialog>
   <script type="module" src="/profil.js"></script>
 </body>

@@ -34,6 +34,22 @@ test('blank DATABASE_URL keeps SQLite as the local default', () => {
   assert.equal(config.DATABASE_URL, undefined);
 });
 
+test('Google Calendar is disabled unless all service-account settings are configured', () => {
+  const config = readConfig(developmentEnvironment);
+  assert.equal(config.googleCalendarEnabled, false);
+  assert.equal(config.googleCalendarConfigurationIncomplete, false);
+  assert.equal(config.GOOGLE_CALENDAR_ID, '');
+});
+
+test('partial Google Calendar settings do not prevent local startup', () => {
+  const config = readConfig({
+    ...developmentEnvironment,
+    GOOGLE_CALENDAR_ID: 'studio-calendar@example.com'
+  });
+  assert.equal(config.googleCalendarEnabled, false);
+  assert.equal(config.googleCalendarConfigurationIncomplete, true);
+});
+
 test('admin allowlist emails are normalized on the server', () => {
   const config = readConfig({
     ...developmentEnvironment,

@@ -32,6 +32,17 @@ export const changePasswordSchema = z.object({
   }
 );
 
+export const forgotPasswordSchema = z.object({ email: emailSchema }).strict();
+
+export const resetPasswordSchema = z.object({
+  token: z.string().min(1).max(500),
+  password: passwordSchema,
+  confirmPassword: z.string().min(1).max(128)
+}).strict().refine(
+  ({ password, confirmPassword }) => password === confirmPassword,
+  { path: ['confirmPassword'], message: 'Les mots de passe ne correspondent pas.' }
+);
+
 const preferenceSchema = z.preprocess((value) => {
   if (typeof value !== 'string') return value ?? [];
   try {

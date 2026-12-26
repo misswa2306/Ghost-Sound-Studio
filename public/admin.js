@@ -1,135 +1,135 @@
-(() => {
-  const list = document.querySelector('#booking-list');
-  const notice = document.querySelector('#notice');
-  const statusLabels = {
-    pending: 'En attente',
-    confirmed: 'Confirmée',
-    rejected: 'Refusée',
-    cancelled: 'Annulée',
-    completed: 'Terminée'
-  };
-  const typeLabels = { studio: 'Session studio', remote_mix: 'Mix à distance' };
+import { createCalendar, shiftMonth } from './calendar.js';
+import {
+  api, confirmAction, describeSession, el, formatDate, formatPrice, goToLogin, setNotice, statusLabels, studioNow, typeLabels
+} from './ui.js';
 
-  function showNotice(message, kind = 'error') {
-    notice.textContent = message;
-    notice.dataset.kind = kind;
-    notice.hidden = false;
+const $ = (selector) => document.querySelector(selector);
+const list = $('#booking-list');
+const notice = $('#notice');
+const { date: today } = studioNow();
+let month = today.slice(0, 7);
+let selectedDay = '';
+let bookings = [];
+
+const activeOn = (date) => bookings.filter((booking) => booking.date === date && ['pending', 'confirmed', 'completed'].includes(booking.status));
+
+const calendar = createCalendar($('#admin-calendar'), {
+  describeDay(date) {
+    const count = activeOn(date).length;
+    const pending = activeOn(date).some((booking) => booking.status === 'pending');
+    return {
+      disabled: !count,
+      className: pending ? 'has-pending' : '',
+      badge: count ? String(count) : '',
+      label: count ? `${count} session${count > 1 ? 's' : ''}` : 'aucune session'
+    };
+  },
+  onSelect(date) {
+    selectedDay = date === selectedDay ? '' : date;
+    render();
+  },
+  onMonth(offset) {
+    month = shiftMonth(month, offset);
+    render();
   }
+});
 
-  async function api(url, options = {}) {
-    const response = await fetch(url, {
-      credentials: 'same-origin',
-      headers: { Accept: 'application/json', ...(options.body ? { 'Content-Type': 'application/json' } : {}) },
-      ...options
-    });
-    const contentType = response.headers.get('content-type') ?? '';
-    const result = contentType.includes('application/json') ? await response.json() : {};
-    if (!response.ok) throw new Error(result?.error?.message ?? 'La requête a échoué.');
-    return result;
+const transitions = {
+  pending: [
+    { status: 'confirmed', label: 'Confirmer', message: 'Le client verra que sa demande est confirmée.' },
+    { status: 'rejected', label: 'Refuser', message: 'Le client verra ta réponse dans Mes sessions.', danger: true }
+  ],
+  confirmed: [
+    { status: 'completed', label: 'Marquer terminée', message: 'Elle passera dans l’historique du client.' },
+    { status: 'cancelled', label: 'Annuler la réservation', message: 'Le client verra ta réponse dans Mes sessions.', danger: true }
+  ]
+};
+
+async function changeStatus(booking, action, buttons) {
+  const client = booking.client.artistName || booking.client.displayName || booking.client.email;
+  const accepted = await confirmAction({
+    title: action.label,
+    message: `${typeLabels[booking.type]} de ${client}. ${action.message}`,
+    confirmLabel: action.label,
+    danger: action.danger
+  });
+  if (!accepted) return;
+  for (const button of buttons) button.disabled = true;
+  try {
+    await api(`/api/admin/bookings/${encodeURIComponent(booking.id)}/status`, { method: 'PATCH', json: { status: action.status } });
+    if (await load()) setNotice(notice, 'La réservation est à jour.');
+  } catch (error) {
+    setNotice(notice, error.message, true);
+    for (const button of buttons) button.disabled = false;
   }
+}
 
-  function text(tag, className, value) {
-    const element = document.createElement(tag);
-    if (className) element.className = className;
-    element.textContent = value;
-    return element;
+function createCard(booking) {
+  const isStudio = booking.type === 'studio';
+  const { client } = booking;
+  const actions = el('div', { className: 'actions' });
+  const buttons = (transitions[booking.status] ?? []).map((action, index) => {
+    const style = action.danger ? 'btn-danger' : index === 0 ? 'btn-primary' : '';
+    const button = el('button', { type: 'button', className: `btn btn-small ${style}`, textContent: action.label });
+    button.addEventListener('click', () => void changeStatus(booking, action, buttons));
+    return button;
+  });
+  actions.append(...buttons);
+  if (isStudio && transitions[booking.status]) {
+    actions.append(el('a', { className: 'link', href: `/api/bookings/${encodeURIComponent(booking.id)}/ics`, textContent: 'Fichier d’agenda (.ics)' }));
   }
+  const contact = el('p', {}, el('a', { href: `mailto:${client.email}`, textContent: client.email }));
+  if (client.phone) contact.append(' · ', el('a', { href: `tel:${client.phone.replace(/[^\d+]/g, '')}`, textContent: client.phone }));
+  return el('article', { className: 'booking' },
+    el('div', {},
+      el('h3', { textContent: isStudio ? formatDate(booking.date, true) : typeLabels.remote_mix }),
+      el('p', { textContent: isStudio ? `${describeSession(booking)} · ${formatPrice(booking.totalPrice)}` : `Virement Interac · ${formatPrice(booking.totalPrice)}` }),
+      el('p', { textContent: client.artistName || client.displayName || 'Client sans nom' }),
+      contact,
+      booking.notes ? el('p', { textContent: `Notes : ${booking.notes}` }) : null),
+    el('span', { className: `status status-${booking.status}`, textContent: statusLabels[booking.status] }),
+    actions.childElementCount ? actions : null);
+}
 
-  function renderBookings(bookings) {
-    list.replaceChildren();
-    if (!bookings.length) {
-      list.append(text('p', 'empty', 'Aucune réservation ne correspond à ces filtres.'));
-      return;
-    }
+function render() {
+  const type = $('#filter-type').value;
+  const status = $('#filter-status').value;
+  const shown = bookings.filter((booking) => (!type || booking.type === type)
+    && (!status || booking.status === status)
+    && (!selectedDay || booking.date === selectedDay));
+  // Les demandes à traiter passent en premier, le reste garde l'ordre du serveur (plus récentes d'abord).
+  shown.sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending'));
+  $('#list-title').textContent = selectedDay ? `Le ${formatDate(selectedDay)}` : 'Toutes les réservations';
+  $('#clear-day').hidden = !selectedDay;
+  list.replaceChildren(...(shown.length
+    ? shown.map(createCard)
+    : [el('p', { className: 'empty', textContent: bookings.length ? 'Aucune réservation ne correspond à ces choix.' : 'Aucune réservation pour le moment.' })]));
+  calendar.render({ month, today, selected: selectedDay });
+}
 
-    for (const booking of bookings) {
-      const card = document.createElement('article');
-      card.className = 'booking-card';
-      const main = document.createElement('div');
-      main.className = 'booking-main';
-      const top = document.createElement('div');
-      top.className = 'booking-topline';
-      top.append(
-        text('h3', '', typeLabels[booking.type]),
-        text('span', `badge ${booking.status}`, statusLabels[booking.status])
-      );
-      main.append(top);
-      main.append(text('p', '', booking.client.artistName || booking.client.displayName || booking.client.email));
-      main.append(text('p', '', booking.client.email));
-      if (booking.client.phone) main.append(text('p', '', booking.client.phone));
-      const sessionInfo = booking.type === 'studio'
-        ? `${booking.date} à ${booking.startTime} · ${booking.durationHours} h`
-        : 'À distance · Paiement Virment (Interac)';
-      main.append(text('p', '', sessionInfo));
-      if (booking.notes) main.append(text('p', '', `Notes : ${booking.notes}`));
-      main.append(text('p', 'price', `${booking.totalPrice} $`));
-
-      const actions = document.createElement('div');
-      actions.className = 'booking-actions';
-      if (booking.type === 'studio' && ['pending', 'confirmed'].includes(booking.status)) {
-        const calendar = document.createElement('a');
-        calendar.className = 'calendar-link';
-        calendar.href = `/api/bookings/${encodeURIComponent(booking.id)}/ics`;
-        calendar.textContent = 'Télécharger .ics';
-        actions.append(calendar);
-      }
-
-      const transitions = booking.status === 'pending'
-        ? [['confirmed', 'Approuver'], ['rejected', 'Refuser'], ['cancelled', 'Annuler']]
-        : booking.status === 'confirmed'
-          ? [['completed', 'Marquer terminée'], ['cancelled', 'Annuler']]
-          : [];
-      for (const [status, label] of transitions) {
-        const button = text('button', `button${status === 'rejected' || status === 'cancelled' ? ' danger' : ''}`, label);
-        button.type = 'button';
-        button.addEventListener('click', async () => {
-          if (!window.confirm(`${label} cette réservation ?`)) return;
-          const actionButtons = [...actions.querySelectorAll('button')];
-          actionButtons.forEach((actionButton) => { actionButton.disabled = true; });
-          try {
-            await api(`/api/admin/bookings/${encodeURIComponent(booking.id)}/status`, {
-              method: 'PATCH',
-              body: JSON.stringify({ status })
-            });
-            showNotice('Statut de réservation mis à jour.', 'success');
-            await load();
-          } catch (error) {
-            showNotice(error.message);
-          } finally {
-            actionButtons.forEach((actionButton) => { actionButton.disabled = false; });
-          }
-        });
-        actions.append(button);
-      }
-      card.append(main, actions);
-      list.append(card);
-    }
+async function load() {
+  calendar.setLoading(true);
+  try {
+    const [bookingResult, { stats }] = await Promise.all([api('/api/admin/bookings'), api('/api/admin/stats')]);
+    bookings = bookingResult.bookings;
+    $('#stat-pending').textContent = stats.pending;
+    $('#stat-confirmed').textContent = stats.confirmed;
+    $('#stat-revenue').textContent = formatPrice(stats.confirmedRevenue);
+    setNotice(notice);
+    render();
+    return true;
+  } catch (error) {
+    if (error.status === 401) goToLogin('/admin');
+    setNotice(notice, error.message, true);
+    return false;
+  } finally {
+    calendar.setLoading(false);
   }
+}
 
-  async function load() {
-    const params = new URLSearchParams();
-    const type = document.querySelector('#filter-type').value;
-    const status = document.querySelector('#filter-status').value;
-    if (type) params.set('type', type);
-    if (status) params.set('status', status);
-    list.replaceChildren(text('p', 'empty', 'Chargement des réservations…'));
-    try {
-      const [bookingResult, statsResult] = await Promise.all([
-        api(`/api/admin/bookings${params.size ? `?${params}` : ''}`),
-        api('/api/admin/stats')
-      ]);
-      renderBookings(bookingResult.bookings);
-      document.querySelector('#stat-pending').textContent = statsResult.stats.pending;
-      document.querySelector('#stat-confirmed').textContent = statsResult.stats.confirmed;
-      document.querySelector('#stat-revenue').textContent = `${statsResult.stats.confirmedRevenue} $`;
-    } catch (error) {
-      list.replaceChildren(text('p', 'empty', error.message));
-      showNotice(error.message);
-    }
-  }
-
-  document.querySelector('#filter-type').addEventListener('change', load);
-  document.querySelector('#filter-status').addEventListener('change', load);
-  document.querySelector('#refresh').addEventListener('click', load);
-  void load();
-})();
+$('#filter-type').addEventListener('change', render);
+$('#filter-status').addEventListener('change', render);
+$('#clear-day').addEventListener('click', () => { selectedDay = ''; render(); });
+$('#refresh').addEventListener('click', () => void load());
+render();
+void load();
