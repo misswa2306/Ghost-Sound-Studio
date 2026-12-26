@@ -16,7 +16,6 @@ const envSchema = z.object({
   AUTH_SECRET: z.string().min(32),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  UPLOAD_DIR: z.string().trim().min(1).default('./uploads'),
   TRUST_PROXY: z.enum(['0', '1']).default('0')
 });
 

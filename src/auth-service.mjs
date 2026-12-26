@@ -1,6 +1,6 @@
 import argon2 from 'argon2';
 import { randomBytes } from 'node:crypto';
-import { DEFAULT_AVATARS, deleteUploadedAvatar, saveAvatarUpload } from './avatar-storage.mjs';
+import { DEFAULT_AVATARS, saveAvatarUpload } from './avatar-storage.mjs';
 import { HttpError } from './errors.mjs';
 import { enforceRateLimit } from './rate-limit.mjs';
 import { createId, hashSessionToken } from './security.mjs';
@@ -42,10 +42,9 @@ async function createSession(database, userId) {
 }
 
 export class AuthService {
-  constructor({ database, secret, uploadsRoot, adminEmails = [] }) {
+  constructor({ database, secret, adminEmails = [] }) {
     this.database = database;
     this.secret = secret;
-    this.uploadsRoot = uploadsRoot;
     this.adminEmails = new Set(adminEmails.map((email) => email.toLowerCase()));
   }
 
@@ -127,8 +126,8 @@ export class AuthService {
     const currentUser = await this.database.get('SELECT avatar_url FROM users WHERE id = ?', userId);
     if (!currentUser) throw new HttpError(401, 'unauthenticated', 'Connecte-toi pour continuer.');
 
-    const uploaded = avatarFile ? await saveAvatarUpload(avatarFile, this.uploadsRoot) : null;
-    const avatarUrl = uploaded?.url
+    const uploadedAvatarUrl = avatarFile ? await saveAvatarUpload(avatarFile) : null;
+    const avatarUrl = uploadedAvatarUrl
       ?? (profile.avatarChoice ? DEFAULT_AVATARS[profile.avatarChoice] : currentUser.avatar_url);
 
     await this.database.run(`
@@ -145,9 +144,6 @@ export class AuthService {
       userId
     );
 
-    if (avatarUrl !== currentUser.avatar_url) {
-      await deleteUploadedAvatar(currentUser.avatar_url, this.uploadsRoot);
-    }
     return {
       ok: true,
       user: publicUser(await this.database.get('SELECT * FROM users WHERE id = ?', userId), this.adminEmails)

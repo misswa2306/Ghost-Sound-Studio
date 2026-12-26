@@ -8,6 +8,7 @@
   "scripts": {
     "start": "node server.mjs",
     "dev": "node --watch server.mjs",
+    "build": "npm test && node --check public/auth.js && node --check public/profil.js && node --check public/avatar-image.js && node --check public/home.js",
     "db:migrate": "node scripts/migrate.mjs",
     "test": "node --test"
   },

@@ -12,7 +12,6 @@ export function createApp({
   service,
   bookingService,
   config,
-  uploadsRoot,
   projectRoot,
   homePagePath,
   authPagePath,
@@ -198,12 +197,6 @@ export function createApp({
     response.json({ stats: await bookingService.getAdminStats() });
   });
 
-  app.use('/uploads/avatars', express.static(path.join(uploadsRoot, 'avatars'), {
-    dotfiles: 'deny',
-    fallthrough: false,
-    index: false,
-    maxAge: config.isProduction ? '1d' : 0
-  }));
   app.use(express.static(path.join(projectRoot, 'public'), { extensions: ['html'] }));
   app.use((request, _response, next) => {
     if (request.path.startsWith('/api/')) {

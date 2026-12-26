@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict';
 import Database from 'better-sqlite3';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import argon2 from 'argon2';
+import sharp from 'sharp';
 import { AuthService } from '../src/auth-service.mjs';
 import { createSqliteDatabase } from '../src/database.mjs';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 async function createAuthFixture({ adminEmails = [] } = {}) {
-  const uploadsRoot = await mkdtemp(path.join(os.tmpdir(), 'gss-auth-test-'));
   const nativeDatabase = new Database(':memory:');
   nativeDatabase.pragma('foreign_keys = ON');
   const database = createSqliteDatabase(nativeDatabase);
@@ -22,12 +22,10 @@ async function createAuthFixture({ adminEmails = [] } = {}) {
     service: new AuthService({
       database,
       secret: 'test-secret-for-authentication-123456',
-      uploadsRoot,
       adminEmails
     }),
     async cleanup() {
       await database.close();
-      await rm(uploadsRoot, { recursive: true, force: true });
     }
   };
 }
@@ -115,7 +113,6 @@ test('migration verifies existing users and removes the old verification-code ta
 });
 
 test('updates an existing artist profile name, phone, preferences, and avatar choice', async () => {
-  const uploadsRoot = await mkdtemp(path.join(os.tmpdir(), 'gss-profile-test-'));
   const nativeDatabase = new Database(':memory:');
   nativeDatabase.pragma('foreign_keys = ON');
   const database = createSqliteDatabase(nativeDatabase);
@@ -127,8 +124,7 @@ test('updates an existing artist profile name, phone, preferences, and avatar ch
     `, Date.now());
     const service = new AuthService({
       database,
-      secret: 'test-secret-for-profile-updates-123456',
-      uploadsRoot
+      secret: 'test-secret-for-profile-updates-123456'
     });
 
     const updated = await service.setupProfile('artist-profile', {
@@ -145,6 +141,41 @@ test('updates an existing artist profile name, phone, preferences, and avatar ch
     assert.deepEqual(updated.user.preferences, ['rec_mix_master']);
     assert.equal(updated.user.avatarUrl, '/avatars/wave.svg');
     assert.equal(updated.user.profileSetupCompleted, true);
+  } finally {
+    await database.close();
+  }
+});
+
+test('stores compressed avatar data in the profile without writing local files', async () => {
+  const uploadsRoot = await mkdtemp(path.join(os.tmpdir(), 'gss-profile-upload-test-'));
+  const nativeDatabase = new Database(':memory:');
+  nativeDatabase.pragma('foreign_keys = ON');
+  const database = createSqliteDatabase(nativeDatabase);
+  try {
+    await database.exec(await readFile(path.join(projectRoot, 'db', 'migrations', '001-auth.sql'), 'utf8'));
+    await database.run(`
+      INSERT INTO users (id, email, password_hash, email_verified, created_at)
+      VALUES ('artist-upload', 'upload@example.com', 'test-hash', 1, ?)
+    `, Date.now());
+    const service = new AuthService({
+      database,
+      secret: 'test-secret-for-profile-upload-123456',
+      uploadsRoot
+    });
+    const image = await sharp({
+      create: { width: 600, height: 400, channels: 3, background: '#6750a4' }
+    }).png().toBuffer();
+    const result = await service.setupProfile('artist-upload', {
+      displayName: 'Upload Artist',
+      artistName: 'Upload Artist',
+      preferences: '[]'
+    }, { buffer: image });
+
+    assert.match(result.user.avatarUrl, /^data:image\/webp;base64,/);
+    const storedImage = Buffer.from(result.user.avatarUrl.split(',')[1], 'base64');
+    assert.equal((await sharp(storedImage).metadata()).format, 'webp');
+    assert.ok(storedImage.length < 500 * 1024);
+    await assert.rejects(readdir(path.join(uploadsRoot, 'avatars')), { code: 'ENOENT' });
   } finally {
     await database.close();
     await rm(uploadsRoot, { recursive: true, force: true });

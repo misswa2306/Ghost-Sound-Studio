@@ -1,6 +1,3 @@
-import { randomUUID } from 'node:crypto';
-import { mkdir, unlink, writeFile } from 'node:fs/promises';
-import path from 'node:path';
 import { fileTypeFromBuffer } from 'file-type';
 import sharp from 'sharp';
 import { HttpError } from './errors.mjs';
@@ -13,7 +10,7 @@ export const DEFAULT_AVATARS = Object.freeze({
   spark: '/avatars/spark.svg'
 });
 
-export async function saveAvatarUpload(file, uploadsRoot) {
+export async function saveAvatarUpload(file) {
   if (!file?.buffer?.length) {
     throw new HttpError(400, 'invalid_image', 'Choisis une image PNG, JPG ou WEBP valide.');
   }
@@ -25,11 +22,17 @@ export async function saveAvatarUpload(file, uploadsRoot) {
 
   let optimized;
   try {
-    optimized = await sharp(file.buffer, { limitInputPixels: 16_000_000 })
-      .rotate()
-      .resize(512, 512, { fit: 'cover', position: 'attention', withoutEnlargement: true })
-      .webp({ quality: 82 })
-      .toBuffer();
+    for (const size of [512, 448, 384, 320, 256, 192, 128]) {
+      for (const quality of [82, 72, 62, 52, 42]) {
+        optimized = await sharp(file.buffer, { limitInputPixels: 16_000_000 })
+          .rotate()
+          .resize(size, size, { fit: 'cover', position: 'attention', withoutEnlargement: true })
+          .webp({ quality })
+          .toBuffer();
+        if (optimized.length < 500 * 1024) break;
+      }
+      if (optimized.length < 500 * 1024) break;
+    }
   } catch (error) {
     if (error instanceof Error && /pixel|input|image|format|metadata|corrupt/i.test(error.message)) {
       throw new HttpError(400, 'invalid_image', 'L’image est invalide ou ses dimensions sont trop grandes.');
@@ -37,27 +40,9 @@ export async function saveAvatarUpload(file, uploadsRoot) {
     throw error;
   }
 
-  const avatarDirectory = path.resolve(uploadsRoot, 'avatars');
-  await mkdir(avatarDirectory, { recursive: true });
-
-  const filename = `${randomUUID()}.webp`;
-  const filePath = path.join(avatarDirectory, filename);
-  await writeFile(filePath, optimized, { flag: 'wx', mode: 0o644 });
-
-  return {
-    url: `/uploads/avatars/${filename}`,
-    filePath
-  };
-}
-
-export async function deleteUploadedAvatar(avatarUrl, uploadsRoot) {
-  const match = /^\/uploads\/avatars\/([0-9a-f-]{36})\.webp$/i.exec(avatarUrl ?? '');
-  if (!match) return;
-
-  const filePath = path.resolve(uploadsRoot, 'avatars', `${match[1]}.webp`);
-  try {
-    await unlink(filePath);
-  } catch (error) {
-    if (error?.code !== 'ENOENT') throw error;
+  if (!optimized || optimized.length >= 500 * 1024) {
+    throw new HttpError(400, 'invalid_image', 'Cette image est trop complexe pour être compressée. Essaie une autre image.');
   }
+
+  return `data:image/webp;base64,${optimized.toString('base64')}`;
 }

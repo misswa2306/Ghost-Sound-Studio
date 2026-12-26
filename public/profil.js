@@ -1,9 +1,13 @@
+import { prepareAvatarFile } from './avatar-image.js';
+
 const form = document.querySelector('#profile-form');
 const notice = document.querySelector('#profile-notice');
 const avatarFile = document.querySelector('#avatar-file');
 const avatarPreview = document.querySelector('#avatar-preview');
 const avatarChoices = [...document.querySelectorAll('input[name="avatarChoice"]')];
 let previewUrl = '';
+let selectedAvatarFile = null;
+let avatarPreparing = false;
 
 function showNotice(text, isError = false) {
   notice.textContent = text;
@@ -14,6 +18,7 @@ function showNotice(text, isError = false) {
 function selectAvatar(choice) {
   avatarChoices.forEach((radio) => { radio.checked = radio === choice; });
   avatarFile.value = '';
+  selectedAvatarFile = null;
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = '';
   avatarPreview.src = `/avatars/${choice.value}.svg`;
@@ -25,17 +30,34 @@ avatarChoices.forEach((choice) => {
   });
 });
 
-avatarFile.addEventListener('change', () => {
+avatarFile.addEventListener('change', async () => {
   const file = avatarFile.files?.[0];
   if (!file) return;
-  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+  if (file.size > 5 * 1024 * 1024) {
     avatarFile.value = '';
-    showNotice('Choisis une image PNG, JPG ou WEBP de 5 Mo maximum.', true);
+    showNotice('L’image dépasse 5 Mo. Choisis un fichier plus léger.', true);
     return;
+  }
+  const button = form.querySelector('button[type="submit"]');
+  avatarPreparing = true;
+  avatarFile.disabled = true;
+  button.disabled = true;
+  showNotice();
+  try {
+    selectedAvatarFile = await prepareAvatarFile(file);
+  } catch (error) {
+    avatarFile.value = '';
+    selectedAvatarFile = null;
+    showNotice(error.message, true);
+    return;
+  } finally {
+    avatarPreparing = false;
+    avatarFile.disabled = false;
+    button.disabled = false;
   }
   avatarChoices.forEach((choice) => { choice.checked = false; });
   if (previewUrl) URL.revokeObjectURL(previewUrl);
-  previewUrl = URL.createObjectURL(file);
+  previewUrl = URL.createObjectURL(selectedAvatarFile);
   avatarPreview.src = previewUrl;
   showNotice();
 });
@@ -73,7 +95,8 @@ async function loadProfile() {
     const matchingChoice = avatarChoices.find((choice) => user.avatarUrl?.endsWith(`/${choice.value}.svg`));
     if (matchingChoice) matchingChoice.checked = true;
     avatarPreview.src = typeof user.avatarUrl === 'string'
-      && (user.avatarUrl.startsWith('/avatars/') || user.avatarUrl.startsWith('/uploads/avatars/'))
+      && (user.avatarUrl.startsWith('/avatars/') || user.avatarUrl.startsWith('/uploads/avatars/')
+        || user.avatarUrl.startsWith('data:image/webp;base64,'))
       ? user.avatarUrl
       : '/avatars/orbit.svg';
     form.hidden = false;
@@ -85,11 +108,16 @@ async function loadProfile() {
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
+  if (avatarPreparing) {
+    showNotice('Patiente un instant avant de continuer.', true);
+    return;
+  }
   const button = form.querySelector('button[type="submit"]');
   button.disabled = true;
   showNotice();
   const data = new FormData(form);
-  if (!avatarFile.files?.length) data.delete('avatar');
+  if (selectedAvatarFile) data.set('avatar', selectedAvatarFile);
+  else data.delete('avatar');
   try {
     const response = await fetch('/api/profile/setup', {
       method: 'POST',

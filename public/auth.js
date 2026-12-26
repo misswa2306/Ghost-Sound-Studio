@@ -1,3 +1,5 @@
+import { prepareAvatarFile } from './avatar-image.js';
+
 const $ = (selector) => document.querySelector(selector);
 const params = new URLSearchParams(window.location.search);
 const requestedMode = ['login', 'register', 'profile'].includes(params.get('mode'))
@@ -40,6 +42,8 @@ elements.loginLink.href = `/auth?mode=login${authReturn}`;
 
 let previewUrl = '';
 let registrationSubmitAttempted = false;
+let selectedAvatarFile = null;
+let avatarPreparing = false;
 
 async function api(url, options = {}) {
   const response = await fetch(url, {
@@ -248,6 +252,7 @@ let selectedAvatarChoice = avatarChoices.find((choice) => choice.checked) ?? ava
 function showAvatarChoice(choice) {
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = '';
+  selectedAvatarFile = null;
   avatarFile.value = '';
   selectedAvatarChoice = choice;
   choice.checked = true;
@@ -269,6 +274,7 @@ function populateProfileForm(user) {
   } else {
     avatarChoices.forEach((choice) => { choice.checked = false; });
     selectedAvatarChoice = avatarChoices[0];
+    selectedAvatarFile = null;
     avatarFile.value = '';
     avatarPreview.src = user.avatarUrl || '/avatars/orbit.svg';
     avatarUploadLabel.classList.add('is-custom');
@@ -281,16 +287,32 @@ avatarChoices.forEach((choice) => {
   });
 });
 
-avatarFile.addEventListener('change', () => {
+avatarFile.addEventListener('change', async () => {
   const file = avatarFile.files?.[0];
   if (!file) return;
-  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+  if (file.size > 5 * 1024 * 1024) {
     showAvatarChoice(selectedAvatarChoice);
-    setNotice('Choisis une image PNG, JPG ou WEBP de 5 Mo maximum.', true);
+    setNotice('L’image dépasse 5 Mo. Choisis un fichier plus léger.', true);
     return;
   }
+  avatarPreparing = true;
+  avatarFile.disabled = true;
+  elements.profileButton.disabled = true;
+  setNotice();
+  try {
+    selectedAvatarFile = await prepareAvatarFile(file);
+  } catch (error) {
+    avatarFile.value = '';
+    selectedAvatarFile = null;
+    setNotice(error.message, true);
+    return;
+  } finally {
+    avatarPreparing = false;
+    avatarFile.disabled = false;
+    elements.profileButton.disabled = false;
+  }
   if (previewUrl) URL.revokeObjectURL(previewUrl);
-  previewUrl = URL.createObjectURL(file);
+  previewUrl = URL.createObjectURL(selectedAvatarFile);
   avatarPreview.src = previewUrl;
   avatarChoices.forEach((choice) => {
     choice.checked = false;
@@ -302,11 +324,16 @@ avatarFile.addEventListener('change', () => {
 elements.profile.addEventListener('submit', async (event) => {
   if (event.target.id !== 'profile-form') return;
   event.preventDefault();
+  if (avatarPreparing) {
+    setNotice('Patiente un instant avant de continuer.', true);
+    return;
+  }
   setNotice();
   setBusy(elements.profileButton, true, 'Enregistrement…');
   try {
     const data = new FormData(event.target);
-    if (!avatarFile.files?.length) data.delete('avatar');
+    if (selectedAvatarFile) data.set('avatar', selectedAvatarFile);
+    else data.delete('avatar');
     await api('/api/profile/setup', { method: 'POST', body: data });
     clearRegistrationState();
     if (continueToBooking) {

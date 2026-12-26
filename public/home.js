@@ -102,7 +102,8 @@
       const avatar = document.querySelector('[data-user-avatar]');
       const avatarUrl = user.avatarUrl;
       avatar.src = typeof avatarUrl === 'string'
-        && (avatarUrl.startsWith('/avatars/') || avatarUrl.startsWith('/uploads/avatars/'))
+        && (avatarUrl.startsWith('/avatars/') || avatarUrl.startsWith('/uploads/avatars/')
+          || avatarUrl.startsWith('data:image/webp;base64,'))
         ? avatarUrl
         : '/avatars/orbit.svg';
       avatar.alt = `Avatar de ${user.artistName || user.displayName || user.email}`;
