@@ -119,6 +119,8 @@ nav:not(.bar) > .btn { min-height: 40px; margin-left: auto; padding: .65rem 1.2r
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem; margin-top: 2rem; }
 .card { min-width: 0; padding: 2rem; border: 1px solid #ffffff17; border-radius: 28px; background: linear-gradient(160deg, #27242bee, #1c1823ee); transition: border-color .25s ease, box-shadow .25s ease, transform .25s ease; }
 .card:hover, .card:active { border-color: var(--m); box-shadow: 0 0 32px #a52c7866; transform: translateY(-2px); }
+.service-card { display: block; color: inherit; text-decoration: none; }
+.service-card:focus-visible { outline: 2px solid var(--g); outline-offset: 4px; }
 .card h3 { margin-bottom: .6rem; font-size: 1.15rem; }
 .ic { display: grid; width: 58px; height: 58px; place-items: center; margin-bottom: 1.25rem; border: 1px solid #a52c7855; border-radius: 18px; background: #a52c7822; font-size: 1.6rem; }
 .tags { display: flex; justify-content: space-between; gap: .75rem; margin-top: 1.4rem; padding-top: 1rem; border-top: 1px solid #ffffff17; color: #efc4e0; font-size: .68rem; letter-spacing: .18em; text-transform: uppercase; }
@@ -316,22 +318,22 @@ footer { padding: clamp(2.75rem, 5.5vw, 4.75rem) max(5vw, calc((100% - var(--con
     <p class="k">Ce qu’on fait</p>
     <h2>Services</h2>
     <div class="cards">
-      <article class="card">
+      <a class="card service-card" href="/?openBooking=1&amp;service=studio">
         <span class="ic" aria-hidden="true">🎙️</span>
         <h3>Session studio</h3>
         <p>Rec + Mix + Master inclus.</p>
         <p class="service-price"><strong>60 $</strong><span>/ h</span></p>
         <p class="service-note">Minimum 2 h à réserver.</p>
         <div class="tags"><span>2 h min.</span><span>120 $ min.</span></div>
-      </article>
-      <article class="card">
+      </a>
+      <a class="card service-card" href="/?openBooking=1&amp;service=remote">
         <span class="ic" aria-hidden="true">🎛️</span>
         <h3>Mix à distance</h3>
         <p>Mixage réalisé à distance.</p>
         <p class="service-price"><strong>80 $</strong></p>
         <p class="service-note">Paiement par Virment (Interac).</p>
         <div class="tags"><span>Distance</span><span>Virment · Interac</span></div>
-      </article>
+      </a>
     </div>
   </div>
 </section>

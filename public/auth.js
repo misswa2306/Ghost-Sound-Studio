@@ -7,8 +7,12 @@ const requestedMode = ['login', 'register', 'profile'].includes(params.get('mode
   : 'login';
 const requestedNext = params.get('next');
 const continueToBooking = requestedNext === 'booking';
+const requestedBookingService = ['studio', 'remote'].includes(params.get('service'))
+  ? params.get('service')
+  : '';
 const returnTo = ['/profil', '/mes-sessions', '/changer-mot-de-passe'].includes(requestedNext) ? requestedNext : '';
 const profileEditRequested = params.get('edit') === '1';
+const bookingReturnUrl = () => `/?openBooking=1${requestedBookingService ? `&service=${requestedBookingService}` : ''}`;
 
 const elements = {
   title: $('#panel-title'),
@@ -33,7 +37,7 @@ const elements = {
 };
 
 const authReturn = continueToBooking
-  ? '&next=booking'
+  ? `&next=booking${requestedBookingService ? `&service=${requestedBookingService}` : ''}`
   : returnTo
     ? `&next=${encodeURIComponent(returnTo)}`
     : '';
@@ -206,7 +210,7 @@ elements.login.addEventListener('submit', async (event) => {
       method: 'POST',
       body: JSON.stringify({ email: form.get('email'), password: form.get('password') })
     });
-    window.location.assign(continueToBooking ? '/?openBooking=1' : returnTo || '/');
+    window.location.assign(continueToBooking ? bookingReturnUrl() : returnTo || '/');
   } catch (error) {
     setNotice(error.message, true);
   } finally {
@@ -337,7 +341,7 @@ elements.profile.addEventListener('submit', async (event) => {
     await api('/api/profile/setup', { method: 'POST', body: data });
     clearRegistrationState();
     if (continueToBooking) {
-      window.location.assign('/?openBooking=1');
+      window.location.assign(bookingReturnUrl());
     } else {
       window.location.assign(returnTo || '/');
     }
@@ -360,8 +364,8 @@ async function initialize() {
       const user = getAuthenticatedUser(result);
       if (user && continueToBooking) {
         window.location.replace(user?.profileSetupCompleted
-          ? '/?openBooking=1'
-          : '/auth?mode=profile&next=booking');
+          ? bookingReturnUrl()
+          : `/auth?mode=profile&next=booking${requestedBookingService ? `&service=${requestedBookingService}` : ''}`);
       } else if (user && returnTo) {
         window.location.replace(returnTo);
       } else if (user) {
@@ -396,7 +400,7 @@ async function initialize() {
       } else if (profileEditRequested) {
         showProfileEdit(user);
       } else if (continueToBooking) {
-        window.location.replace('/?openBooking=1');
+        window.location.replace(bookingReturnUrl());
       } else {
         window.location.replace('/');
       }

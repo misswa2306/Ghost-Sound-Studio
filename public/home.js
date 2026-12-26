@@ -334,7 +334,8 @@
     }
   }
 
-  async function beginBooking(unauthenticatedMode = 'register') {
+  async function beginBooking(unauthenticatedMode = 'register', requestedService = selectedService()) {
+    const service = radios.some((radio) => radio.value === requestedService) ? requestedService : 'studio';
     try {
       const response = await fetch('/api/auth/me', {
         credentials: 'same-origin',
@@ -348,15 +349,17 @@
 
       const user = getAuthenticatedUser(result);
       if (!user) {
-        window.location.assign('/auth?mode=login&next=booking');
+        window.location.assign(`/auth?mode=login&next=booking&service=${service}`);
         return;
       }
       if (!user.profileSetupCompleted) {
-        window.location.assign('/auth?mode=profile&next=booking');
+        window.location.assign(`/auth?mode=profile&next=booking&service=${service}`);
         return;
       }
 
       resetDialog();
+      radios.find((radio) => radio.value === service).checked = true;
+      updateEstimate();
       document.querySelector('#booking-account').textContent = `Connecté avec ${result.user.email}`;
       dialog.showModal();
       void loadBookings();
@@ -466,9 +469,13 @@
   });
 
   updateEstimate();
-  if (new URLSearchParams(window.location.search).get('openBooking') === '1') {
+  const bookingParams = new URLSearchParams(window.location.search);
+  if (bookingParams.get('openBooking') === '1') {
+    const requestedService = radios.some((radio) => radio.value === bookingParams.get('service'))
+      ? bookingParams.get('service')
+      : 'studio';
     window.history.replaceState(null, '', window.location.pathname);
-    void beginBooking('register');
+    void beginBooking('register', requestedService);
   }
   fetch('/api/auth/me', {
     credentials: 'same-origin',
