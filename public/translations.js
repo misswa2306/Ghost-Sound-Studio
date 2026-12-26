@@ -291,7 +291,7 @@ export const english = {
   'Mix engineer : Void': 'Mix engineer: Void',
   'Réserver une séance': 'Book a session',
   'Voir la cabine': 'See the booth',
-  'Là où tu poses': 'Where you lay it down',
+  'Là où tu enregistres': 'Where you record',
   'Le matériel': 'The gear',
   'Le micro': 'The mic',
   'Un Neumann U87 t’attend dans la cabine.': 'A Neumann U87 is waiting for you in the booth.',
