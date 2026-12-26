@@ -27,6 +27,7 @@
   --neon-blue: #35b8ff;
   --gutter: max(5vw, 20px);
   --radius: 3px;
+  --round: 999px; /* boutons */
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -67,7 +68,7 @@ p { max-width: 62ch; }
 /* Boutons et liens */
 .btn {
   display: inline-flex; min-height: 48px; align-items: center; justify-content: center; padding: .7rem 1.6rem;
-  border: 1px solid var(--line-strong); border-radius: var(--radius); background: transparent;
+  border: 1px solid var(--line-strong); border-radius: var(--round); background: transparent;
   font-weight: 600; font-size: .95rem; line-height: 1.3; text-align: center; text-decoration: none;
   transition: background-color .2s, border-color .2s, color .2s, box-shadow .25s;
 }
@@ -100,7 +101,8 @@ p { max-width: 62ch; }
 .account-menu-popover { position: absolute; top: calc(100% + .7rem); right: 0; width: 240px; padding: .5rem; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); box-shadow: 0 20px 50px #000a; }
 .account-menu-popover a, .account-menu-popover button { display: flex; width: 100%; min-height: 44px; align-items: center; padding: .5rem .8rem; border: 0; background: none; font-size: .95rem; text-align: left; text-decoration: none; }
 .account-menu-popover a:hover, .account-menu-popover button:hover { background: #ffffff12; }
-.account-menu-popover button { border-top: 1px solid var(--line); color: var(--muted); }
+.account-menu-popover a, .account-menu-popover button { border-radius: var(--round); }
+.account-menu-popover button { color: var(--muted); }
 .account-menu-popover p { padding: .5rem .8rem; color: var(--danger); font-size: .875rem; }
 
 /* Accueil */
@@ -181,8 +183,8 @@ p { max-width: 62ch; }
 .dialog-small { width: min(460px, calc(100vw - 24px)); }
 .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.2rem clamp(1.1rem, 3.5vw, 2.2rem); border-bottom: 1px solid var(--line); }
 .dialog-head h2 { font-size: clamp(1.9rem, 4vw, 2.6rem); }
-.dialog-close { display: grid; flex: 0 0 44px; height: 44px; place-items: center; border: 0; background: none; color: var(--muted); font-size: 1.8rem; line-height: 1; }
-.dialog-close:hover { color: var(--ink); }
+.dialog-close { border-radius: 50%; display: grid; flex: 0 0 44px; height: 44px; place-items: center; border: 0; background: none; color: var(--muted); font-size: 1.8rem; line-height: 1; }
+.dialog-close:hover { background: #ffffff12; color: var(--ink); }
 .dialog-body { display: grid; gap: 1.4rem; padding: clamp(1.1rem, 3.5vw, 2.2rem); }
 .dialog-body form { display: grid; gap: 1.6rem; }
 
@@ -195,8 +197,8 @@ p { max-width: 62ch; }
 .service-option .muted { grid-column: 2 / -1; font-size: .95rem; }
 .service-option b { font: 400 1.25rem/1.3 var(--title); white-space: nowrap; }
 .duration { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .8rem 2rem; }
-.stepper { display: inline-grid; grid-template-columns: 48px 5.2rem 48px; align-items: center; border: 1px solid var(--line-strong); border-radius: var(--radius); }
-.stepper button { height: 48px; border: 0; background: none; font-size: 1.4rem; }
+.stepper { display: inline-grid; grid-template-columns: 48px 5.2rem 48px; align-items: center; border: 1px solid var(--line-strong); border-radius: var(--round); }
+.stepper button { height: 48px; border: 0; border-radius: var(--round); background: none; font-size: 1.4rem; }
 .stepper button:hover:not(:disabled) { background: #ffffff12; }
 .stepper button:disabled { opacity: .3; }
 .stepper output { font-size: 1.1rem; font-weight: 600; text-align: center; }
@@ -208,19 +210,19 @@ p { max-width: 62ch; }
 .calendar-head { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; text-align: center; }
 .calendar-head strong { font: 400 1.25rem/1.3 var(--title); }
 .calendar-head strong::first-letter { text-transform: uppercase; }
-.calendar-head button { height: 44px; border: 1px solid var(--line); border-radius: var(--radius); background: none; font-size: 1.2rem; }
+.calendar-head button { height: 44px; border: 1px solid var(--line); border-radius: var(--round); background: none; font-size: 1.2rem; }
 .calendar-head button:hover:not(:disabled) { border-color: var(--ink); }
 .calendar-head button:disabled { opacity: .25; }
 .calendar-week, .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
 .calendar-week { margin: 1rem 0 .4rem; color: var(--muted); font-size: .8125rem; text-align: center; }
-.calendar-day { position: relative; min-height: 46px; padding: 0; border: 1px solid transparent; border-radius: var(--radius); background: #ffffff0d; font-weight: 600; font-size: .95rem; }
+.calendar-day { position: relative; min-height: 46px; padding: 0; border: 1px solid transparent; border-radius: var(--round); background: #ffffff0d; font-weight: 600; font-size: .95rem; }
 .calendar-day:hover:not(:disabled) { border-color: var(--rose); }
 .calendar-day:disabled { background: none; color: #7d7383; font-weight: 400; }
 .calendar-day.is-full:disabled { text-decoration: line-through; }
 .calendar-day.is-today { border-color: var(--line-strong); }
 .calendar-day[aria-pressed="true"], .slots button[aria-pressed="true"], .service-option:has(:checked) { box-shadow: 0 0 12px #ff3fb480; }
 .calendar-day[aria-pressed="true"] { border-color: var(--rose); background: var(--rose); color: #1c0c17; }
-.calendar-day small { position: absolute; right: 4px; bottom: 2px; font-size: .75rem; line-height: 1.2; color: var(--rose); }
+.calendar-day small { position: absolute; right: 22%; bottom: 3px; font-size: .75rem; line-height: 1.2; color: var(--rose); }
 .calendar-day.has-pending small { color: var(--amber); }
 .calendar-day[aria-pressed="true"] small { color: inherit; }
 .calendar.is-loading .calendar-grid { opacity: .4; }
@@ -230,7 +232,7 @@ p { max-width: 62ch; }
 .periods button[aria-pressed="true"] { border-color: var(--rose); color: var(--ink); }
 .periods button:disabled { opacity: .4; }
 .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: .5rem; margin-top: 1rem; }
-.slots button { min-height: 44px; padding: 0; border: 1px solid var(--line-strong); border-radius: var(--radius); background: none; font-size: .95rem; font-variant-numeric: tabular-nums; }
+.slots button { min-height: 44px; padding: 0; border: 1px solid var(--line-strong); border-radius: var(--round); background: none; font-size: .95rem; font-variant-numeric: tabular-nums; }
 .slots button:hover { border-color: var(--rose); }
 .slots button[aria-pressed="true"] { border-color: var(--rose); background: var(--rose); color: #1c0c17; font-weight: 600; }
 .slot-title { margin-bottom: .4rem; font: 400 1.25rem/1.3 var(--title); }
