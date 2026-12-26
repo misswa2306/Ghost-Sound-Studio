@@ -1,5 +1,6 @@
 /* Styles communs à toutes les pages du site. */
 @font-face { font-family: Manrope; src: url("/fonts/manrope.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "Sedgwick Ave Display"; src: url("/fonts/sedgwick-ave-display.woff2") format("woff2"); font-display: swap; }
 @font-face { font-family: Unbounded; src: url("/fonts/unbounded.woff2") format("woff2"); font-weight: 800; font-display: swap; }
 
 :root {
@@ -19,6 +20,7 @@
   --danger: #ff9ecb;
   --amber: #f3d37e;
   --title: Unbounded, system-ui, sans-serif;
+  --graffiti: "Sedgwick Ave Display", "Comic Sans MS", cursive;
   --side: max(20px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); /* encoche en mode paysage */
   --gutter: max(5vw, var(--side));
   --content: 1100px;
@@ -60,6 +62,9 @@ p { max-width: 38rem; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Petit titre vert au-dessus des grands titres. */
 .k { margin-bottom: .55rem; color: var(--lime); font-size: .75rem; font-weight: 700; letter-spacing: .2em; line-height: 1.5; text-transform: uppercase; }
+
+/* Touches de graffiti : seulement les petits titres de l'accueil et « Ton espace. ». */
+.tag { width: fit-content; margin-bottom: .3rem; color: var(--lime); font: 400 clamp(1.6rem, 2.8vw, 2.2rem)/1.2 var(--graffiti); text-shadow: 0 0 14px #8bcb3680; transform: rotate(-3deg); transform-origin: left bottom; }
 
 /* Logo */
 .logo { font: 800 clamp(.95rem, 1.5vw, 1.2rem)/1 var(--title); letter-spacing: -.02em; text-decoration: none; white-space: nowrap; }
@@ -274,7 +279,7 @@ legend { padding: 0; margin-bottom: .4rem; font-weight: 600; font-size: .95rem; 
 .brand-panel { position: relative; display: flex; flex-direction: column; justify-content: center; overflow: hidden; padding: clamp(22px, 4vw, 52px); border: 1px solid #a52c783a; border-radius: 30px; background: radial-gradient(ellipse at 82% 18%, #a52c7833, transparent 43%), linear-gradient(145deg, #27212e, #1a1620 72%); }
 .brand-panel::after { position: absolute; right: -80px; bottom: -100px; width: 290px; height: 290px; border: 1px solid #8bcb3640; border-radius: 50%; box-shadow: 0 0 0 24px #8bcb3608, 0 0 0 50px #a52c7808; content: ""; }
 .brand-title { font: 800 clamp(1.6rem, 3vw, 2.7rem)/1.16 var(--title); letter-spacing: -.05em; }
-.brand-title span { color: var(--rose); }
+.brand-title span { display: inline-block; color: var(--rose); font: 400 1.3em/1.15 var(--graffiti); letter-spacing: 0; text-shadow: 0 0 18px #a52c78; transform: rotate(-3deg); }
 .brand-copy { max-width: 27rem; margin-top: 1rem; color: var(--muted); }
 .brand-mark { display: none; width: fit-content; gap: .3rem; margin-top: clamp(40px, 9vh, 100px); color: #fff; font: 800 2.1rem/1 var(--title); letter-spacing: -.08em; text-shadow: 0 0 30px #a52c78aa; transform: rotate(-4deg); }
 .brand-mark b { color: var(--lime); font-size: .42em; letter-spacing: .28em; }
@@ -402,6 +407,11 @@ legend { padding: 0; margin-bottom: .4rem; font-weight: 600; font-size: .95rem; 
   .hero-subtitle, .hero-copy, .hero-actions { animation: intro-rise .65s .12s cubic-bezier(.2, .75, .25, 1) both; }
   .hero-copy { animation-delay: .22s; }
   .hero-actions { animation-delay: .32s; }
+}
+/* Le graffiti s'allume une fois, comme un néon. */
+@keyframes tag-on { 0%, 30%, 45% { opacity: .2; } 20%, 38% { opacity: .9; } 60%, 100% { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .reveal:not(.is-waiting) .tag { animation: tag-on .9s .3s linear both; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
