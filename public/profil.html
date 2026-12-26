@@ -18,6 +18,17 @@
   </header>
   <main class="profile-page">
     <section class="profile-panel" aria-labelledby="profile-title">
+      <div class="profile-avatar">
+        <button class="profile-avatar-button" id="avatar-editor-open" type="button" aria-label="Modifier l’avatar" aria-haspopup="dialog" aria-controls="avatar-dialog" disabled>
+          <img id="avatar-preview" src="/avatars/orbit.svg" alt="Avatar actuel">
+          <span class="avatar-edit-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 20h9"/>
+              <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/>
+            </svg>
+          </span>
+        </button>
+      </div>
       <p class="eyebrow">Ghost Sound Studio</p>
       <h1 id="profile-title">Mon profil</h1>
       <p class="profile-intro">Modifie ton nom, tes préférences et ton avatar.</p>
@@ -29,23 +40,6 @@
         </div>
         <label>Téléphone <span class="hint">Optionnel</span><input name="phone" type="tel" maxlength="40" autocomplete="tel"></label>
         <fieldset>
-          <legend>Avatar</legend>
-          <div class="avatar-area">
-            <img id="avatar-preview" src="/avatars/orbit.svg" alt="Aperçu de l’avatar">
-            <div class="avatar-options">
-              <label><input type="radio" name="avatarChoice" value="orbit"><img src="/avatars/orbit.svg" alt="Orbit"></label>
-              <label><input type="radio" name="avatarChoice" value="wave"><img src="/avatars/wave.svg" alt="Wave"></label>
-              <label><input type="radio" name="avatarChoice" value="star"><img src="/avatars/star.svg" alt="Star"></label>
-              <label><input type="radio" name="avatarChoice" value="mic"><img src="/avatars/mic.svg" alt="Mic"></label>
-              <label><input type="radio" name="avatarChoice" value="spark"><img src="/avatars/spark.svg" alt="Spark"></label>
-            </div>
-          </div>
-          <label class="upload-label">Importer un avatar
-            <input id="avatar-file" name="avatar" type="file" accept="image/png,image/jpeg,image/webp">
-          </label>
-          <span class="hint">PNG, JPG ou WEBP · 5 Mo maximum</span>
-        </fieldset>
-        <fieldset>
           <legend>Préférences de session</legend>
           <label class="check-label"><input type="checkbox" name="preferences" value="rec_mix_master"> Rec + Mix + Master</label>
           <label class="check-label"><input type="checkbox" name="preferences" value="remote_mix"> Mix à distance</label>
@@ -54,6 +48,35 @@
       </form>
     </section>
   </main>
+  <dialog class="avatar-dialog" id="avatar-dialog" aria-labelledby="avatar-dialog-title">
+    <section class="avatar-dialog-card">
+      <header class="avatar-dialog-header">
+        <div>
+          <p class="eyebrow">Personnalisation</p>
+          <h2 id="avatar-dialog-title">Changer mon avatar</h2>
+        </div>
+        <button class="avatar-dialog-close" id="avatar-dialog-close" type="button" aria-label="Fermer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="m18 6-12 12M6 6l12 12"/>
+          </svg>
+        </button>
+      </header>
+      <p class="avatar-dialog-copy">Choisis un avatar ou importe ta propre photo.</p>
+      <div class="avatar-dialog-options" role="group" aria-label="Avatars prédéfinis">
+        <button class="avatar-choice" type="button" data-avatar-choice="orbit" aria-label="Choisir Orbit" aria-pressed="false"><img src="/avatars/orbit.svg" alt=""></button>
+        <button class="avatar-choice" type="button" data-avatar-choice="wave" aria-label="Choisir Wave" aria-pressed="false"><img src="/avatars/wave.svg" alt=""></button>
+        <button class="avatar-choice" type="button" data-avatar-choice="star" aria-label="Choisir Star" aria-pressed="false"><img src="/avatars/star.svg" alt=""></button>
+        <button class="avatar-choice" type="button" data-avatar-choice="mic" aria-label="Choisir Mic" aria-pressed="false"><img src="/avatars/mic.svg" alt=""></button>
+        <button class="avatar-choice" type="button" data-avatar-choice="spark" aria-label="Choisir Spark" aria-pressed="false"><img src="/avatars/spark.svg" alt=""></button>
+      </div>
+      <div class="avatar-dialog-upload">
+        <input class="avatar-file-input" id="avatar-file" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Importer une photo">
+        <label class="avatar-import-button" for="avatar-file">Importer une photo</label>
+        <span class="hint">PNG, JPG ou WEBP · 5 Mo maximum</span>
+      </div>
+      <p class="avatar-dialog-status" id="avatar-dialog-status" role="status" aria-live="polite" hidden></p>
+    </section>
+  </dialog>
   <script type="module" src="/profil.js"></script>
 </body>
 </html>

@@ -5,6 +5,7 @@ import { HttpError } from './errors.mjs';
 import { enforceRateLimit } from './rate-limit.mjs';
 import { createId, hashSessionToken } from './security.mjs';
 import {
+  avatarChoiceSchema,
   loginSchema,
   profileSchema,
   registerSchema
@@ -143,6 +144,21 @@ export class AuthService {
       avatarUrl,
       userId
     );
+
+    return {
+      ok: true,
+      user: publicUser(await this.database.get('SELECT * FROM users WHERE id = ?', userId), this.adminEmails)
+    };
+  }
+
+  async updateAvatar(userId, input, avatarFile) {
+    const currentUser = await this.database.get('SELECT id FROM users WHERE id = ?', userId);
+    if (!currentUser) throw new HttpError(401, 'unauthenticated', 'Connecte-toi pour continuer.');
+
+    const avatarUrl = avatarFile
+      ? await saveAvatarUpload(avatarFile)
+      : DEFAULT_AVATARS[avatarChoiceSchema.parse(input).avatarChoice];
+    await this.database.run('UPDATE users SET avatar_url = ? WHERE id = ?', avatarUrl, userId);
 
     return {
       ok: true,

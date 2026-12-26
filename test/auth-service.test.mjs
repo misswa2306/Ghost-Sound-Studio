@@ -146,6 +146,25 @@ test('updates an existing artist profile name, phone, preferences, and avatar ch
   }
 });
 
+test('updates only the saved avatar when a predefined avatar is chosen', async () => {
+  const fixture = await createAuthFixture();
+  try {
+    await fixture.database.run(`
+      INSERT INTO users (id, email, password_hash, email_verified, display_name, artist_name, created_at)
+      VALUES ('artist-avatar-choice', 'avatar-choice@example.com', 'test-hash', 1, 'Keep Name', 'Keep Artist', ?)
+    `, Date.now());
+
+    const result = await fixture.service.updateAvatar('artist-avatar-choice', { avatarChoice: 'spark' });
+
+    assert.equal(result.user.avatarUrl, '/avatars/spark.svg');
+    assert.equal(result.user.displayName, 'Keep Name');
+    assert.equal(result.user.artistName, 'Keep Artist');
+    assert.equal(result.user.profileSetupCompleted, false);
+  } finally {
+    await fixture.cleanup();
+  }
+});
+
 test('stores compressed avatar data in the profile without writing local files', async () => {
   const uploadsRoot = await mkdtemp(path.join(os.tmpdir(), 'gss-profile-upload-test-'));
   const nativeDatabase = new Database(':memory:');

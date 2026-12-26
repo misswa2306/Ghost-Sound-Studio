@@ -154,6 +154,9 @@ export function createApp({
   app.post('/api/profile/setup', requireUser, upload.single('avatar'), async (request, response) => {
     response.json(await service.setupProfile(request.authUser.id, request.body, request.file));
   });
+  app.post('/api/profile/avatar', requireUser, upload.single('avatar'), async (request, response) => {
+    response.json(await service.updateAvatar(request.authUser.id, request.body, request.file));
+  });
   app.post('/api/bookings/studio', requireUser, bookingFields.none(), async (request, response) => {
     const booking = await bookingService.createStudioBooking(request.authUser.id, request.body);
     response.status(201).json({ booking });

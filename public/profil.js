@@ -2,64 +2,125 @@ import { prepareAvatarFile } from './avatar-image.js';
 
 const form = document.querySelector('#profile-form');
 const notice = document.querySelector('#profile-notice');
+const avatarEditor = document.querySelector('#avatar-editor-open');
+const avatarDialog = document.querySelector('#avatar-dialog');
+const avatarDialogClose = document.querySelector('#avatar-dialog-close');
+const avatarDialogStatus = document.querySelector('#avatar-dialog-status');
 const avatarFile = document.querySelector('#avatar-file');
 const avatarPreview = document.querySelector('#avatar-preview');
-const avatarChoices = [...document.querySelectorAll('input[name="avatarChoice"]')];
-let previewUrl = '';
-let selectedAvatarFile = null;
-let avatarPreparing = false;
+const avatarChoices = [...document.querySelectorAll('[data-avatar-choice]')];
+let avatarUpdating = false;
+let noticeTimeout;
 
 function showNotice(text, isError = false) {
+  clearTimeout(noticeTimeout);
   notice.textContent = text;
   notice.classList.toggle('is-error', isError);
   notice.hidden = !text;
+  if (text && !isError) {
+    noticeTimeout = setTimeout(() => {
+      notice.hidden = true;
+    }, 3500);
+  }
 }
 
-function selectAvatar(choice) {
-  avatarChoices.forEach((radio) => { radio.checked = radio === choice; });
-  avatarFile.value = '';
-  selectedAvatarFile = null;
-  if (previewUrl) URL.revokeObjectURL(previewUrl);
-  previewUrl = '';
-  avatarPreview.src = `/avatars/${choice.value}.svg`;
+function setAvatarDialogStatus(text, isError = false) {
+  avatarDialogStatus.textContent = text;
+  avatarDialogStatus.classList.toggle('is-error', isError);
+  avatarDialogStatus.hidden = !text;
 }
 
+function setCurrentAvatar(url) {
+  const avatarUrl = typeof url === 'string'
+    && (url.startsWith('/avatars/') || url.startsWith('/uploads/avatars/')
+      || url.startsWith('data:image/webp;base64,'))
+    ? url
+    : '/avatars/orbit.svg';
+  avatarPreview.src = avatarUrl;
+  const selectedChoice = avatarChoices.find((choice) => avatarUrl.endsWith(`/${choice.dataset.avatarChoice}.svg`));
+  avatarChoices.forEach((choice) => {
+    choice.setAttribute('aria-pressed', String(choice === selectedChoice));
+  });
+}
+
+function setAvatarUpdating(updating) {
+  avatarUpdating = updating;
+  avatarEditor.disabled = updating;
+  avatarDialogClose.disabled = updating;
+  avatarFile.disabled = updating;
+  avatarChoices.forEach((choice) => { choice.disabled = updating; });
+}
+
+async function saveAvatar({ choice, file }) {
+  if (avatarUpdating) return;
+  setAvatarUpdating(true);
+  setAvatarDialogStatus('Enregistrement…');
+
+  try {
+    let body;
+    const headers = { Accept: 'application/json' };
+    if (file) {
+      const compressedFile = await prepareAvatarFile(file);
+      body = new FormData();
+      body.append('avatar', compressedFile);
+    } else {
+      headers['Content-Type'] = 'application/json';
+      body = JSON.stringify({ avatarChoice: choice });
+    }
+
+    const response = await fetch('/api/profile/avatar', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers,
+      body
+    });
+    const result = await response.json();
+    if (response.status === 401) {
+      window.location.replace('/auth?mode=login');
+      return;
+    }
+    if (!response.ok) throw new Error(result?.error?.message ?? 'Impossible de mettre à jour ton avatar.');
+
+    setCurrentAvatar(result.user.avatarUrl);
+    avatarFile.value = '';
+    avatarDialog.close();
+    setAvatarDialogStatus('');
+    showNotice('Avatar mis à jour.');
+  } catch (error) {
+    setAvatarDialogStatus(error.message || 'Impossible de mettre à jour ton avatar.', true);
+    avatarFile.value = '';
+  } finally {
+    setAvatarUpdating(false);
+  }
+}
+
+avatarEditor.addEventListener('click', () => {
+  setAvatarDialogStatus('');
+  avatarDialog.showModal();
+});
+
+avatarDialogClose.addEventListener('click', () => avatarDialog.close());
+avatarDialog.addEventListener('cancel', (event) => {
+  if (avatarUpdating) event.preventDefault();
+});
+avatarDialog.addEventListener('click', (event) => {
+  if (event.target === avatarDialog && !avatarUpdating) avatarDialog.close();
+});
 avatarChoices.forEach((choice) => {
-  choice.addEventListener('change', () => {
-    if (choice.checked) selectAvatar(choice);
+  choice.addEventListener('click', () => {
+    void saveAvatar({ choice: choice.dataset.avatarChoice });
   });
 });
 
-avatarFile.addEventListener('change', async () => {
+avatarFile.addEventListener('change', () => {
   const file = avatarFile.files?.[0];
   if (!file) return;
   if (file.size > 5 * 1024 * 1024) {
     avatarFile.value = '';
-    showNotice('L’image dépasse 5 Mo. Choisis un fichier plus léger.', true);
+    setAvatarDialogStatus('L’image dépasse 5 Mo. Choisis un fichier plus léger.', true);
     return;
   }
-  const button = form.querySelector('button[type="submit"]');
-  avatarPreparing = true;
-  avatarFile.disabled = true;
-  button.disabled = true;
-  showNotice();
-  try {
-    selectedAvatarFile = await prepareAvatarFile(file);
-  } catch (error) {
-    avatarFile.value = '';
-    selectedAvatarFile = null;
-    showNotice(error.message, true);
-    return;
-  } finally {
-    avatarPreparing = false;
-    avatarFile.disabled = false;
-    button.disabled = false;
-  }
-  avatarChoices.forEach((choice) => { choice.checked = false; });
-  if (previewUrl) URL.revokeObjectURL(previewUrl);
-  previewUrl = URL.createObjectURL(selectedAvatarFile);
-  avatarPreview.src = previewUrl;
-  showNotice();
+  void saveAvatar({ file });
 });
 
 async function loadProfile() {
@@ -92,13 +153,8 @@ async function loadProfile() {
     form.querySelectorAll('input[name="preferences"]').forEach((input) => {
       input.checked = user.preferences?.includes(input.value) ?? false;
     });
-    const matchingChoice = avatarChoices.find((choice) => user.avatarUrl?.endsWith(`/${choice.value}.svg`));
-    if (matchingChoice) matchingChoice.checked = true;
-    avatarPreview.src = typeof user.avatarUrl === 'string'
-      && (user.avatarUrl.startsWith('/avatars/') || user.avatarUrl.startsWith('/uploads/avatars/')
-        || user.avatarUrl.startsWith('data:image/webp;base64,'))
-      ? user.avatarUrl
-      : '/avatars/orbit.svg';
+    setCurrentAvatar(user.avatarUrl);
+    avatarEditor.disabled = false;
     form.hidden = false;
     showNotice();
   } catch (error) {
@@ -108,22 +164,15 @@ async function loadProfile() {
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (avatarPreparing) {
-    showNotice('Patiente un instant avant de continuer.', true);
-    return;
-  }
   const button = form.querySelector('button[type="submit"]');
   button.disabled = true;
   showNotice();
-  const data = new FormData(form);
-  if (selectedAvatarFile) data.set('avatar', selectedAvatarFile);
-  else data.delete('avatar');
   try {
     const response = await fetch('/api/profile/setup', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { Accept: 'application/json' },
-      body: data
+      body: new FormData(form)
     });
     const result = await response.json();
     if (response.status === 401) {
@@ -131,9 +180,7 @@ form.addEventListener('submit', async (event) => {
       return;
     }
     if (!response.ok) throw new Error(result?.error?.message ?? 'Impossible d’enregistrer ton profil.');
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    previewUrl = '';
-    avatarPreview.src = result.user.avatarUrl;
+    setCurrentAvatar(result.user.avatarUrl);
     showNotice('Profil enregistré.');
   } catch (error) {
     showNotice(error.message || 'Impossible d’enregistrer ton profil.', true);

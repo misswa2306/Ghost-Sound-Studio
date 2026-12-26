@@ -24,6 +24,10 @@ test('admin routes and page return 401 to guests and 403 to regular users', asyn
         sessionToken: 'register-session',
         user: usersByToken.get('register-session')
       }),
+      updateAvatar: async () => ({
+        ok: true,
+        user: { ...usersByToken.get('client-session'), avatarUrl: '/avatars/wave.svg' }
+      }),
       login: async () => ({
         ok: true,
         sessionToken: 'login-session',
@@ -82,6 +86,22 @@ test('admin routes and page return 401 to guests and 403 to regular users', asyn
     ok: true,
     user: usersByToken.get('register-session')
   });
+  const guestAvatarUpdate = await fetch(`${baseUrl}/api/profile/avatar`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ avatarChoice: 'wave' })
+  });
+  assert.equal(guestAvatarUpdate.status, 401);
+  const avatarUpdate = await fetch(`${baseUrl}/api/profile/avatar`, {
+    method: 'POST',
+    headers: {
+      Cookie: 'gss_session=client-session',
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ avatarChoice: 'wave' })
+  });
+  assert.equal(avatarUpdate.status, 200);
+  assert.equal((await avatarUpdate.json()).user.avatarUrl, '/avatars/wave.svg');
   for (const route of ['/api/auth/verify-otp', '/api/auth/resend-otp']) {
     const response = await fetch(`${baseUrl}${route}`, { method: 'POST' });
     assert.equal(response.status, 404);

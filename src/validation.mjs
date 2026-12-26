@@ -29,10 +29,14 @@ const preferenceSchema = z.preprocess((value) => {
   }
 }, z.array(z.enum(['rec_mix_master', 'remote_mix'])).max(2));
 
+export const avatarChoiceSchema = z.object({
+  avatarChoice: z.enum(['orbit', 'wave', 'star', 'mic', 'spark'])
+}).strict();
+
 export const profileSchema = z.object({
   displayName: z.string().trim().min(1).max(80),
   artistName: z.string().trim().min(1).max(80),
   phone: z.union([z.string().trim().max(40), z.literal('')]).optional().default(''),
   preferences: preferenceSchema.optional().default([]),
-  avatarChoice: z.enum(['orbit', 'wave', 'star', 'mic', 'spark']).optional()
+  avatarChoice: avatarChoiceSchema.shape.avatarChoice.optional()
 });
