@@ -129,6 +129,11 @@ const calendar = createCalendar($('#booking-calendar'), {
     selectedTime = '';
     selectedPeriod = '';
     renderPlanner();
+    // Sur un téléphone, les heures sont sous le calendrier.
+    if (window.matchMedia('(max-width: 759px)').matches) {
+      const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      $('#booking-slots-panel').scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+    }
   },
   onMonth(offset) {
     month = shiftMonth(month, offset);

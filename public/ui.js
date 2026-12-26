@@ -79,9 +79,9 @@ export const formatTime = (time) => {
     const hour = Number(hours) % 12 || 12;
     return `${hour}${minutes === '00' ? '' : `:${minutes}`} ${Number(hours) < 12 ? 'am' : 'pm'}`;
   }
-  return `${Number(hours)} h${minutes === '00' ? '' : ` ${minutes}`}`;
+  return `${Number(hours)}\u00a0h${minutes === '00' ? '' : `\u00a0${minutes}`}`;
 };
-export const formatPrice = (amount) => (lang === 'en' ? `$${amount}` : `${amount} $`);
+export const formatPrice = (amount) => (lang === 'en' ? `$${amount}` : `${amount}\u00a0$`);
 
 export function studioNow() {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {

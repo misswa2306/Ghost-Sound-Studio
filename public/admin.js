@@ -10,6 +10,7 @@ const notice = $('#notice');
 const { date: today } = studioNow();
 let month = today.slice(0, 7);
 let selectedDay = '';
+let firstLoad = true;
 let bookings = [];
 
 // Une demande dont la date est passée ne peut plus être confirmée.
@@ -124,6 +125,12 @@ async function load() {
     $('#stat-confirmed').textContent = stats.confirmed;
     $('#stat-revenue').textContent = formatPrice(stats.confirmedRevenue);
     setNotice(notice);
+    if (firstLoad) {
+      // Le calendrier s'ouvre sur la prochaine session, même si elle est dans un autre mois.
+      const next = bookings.filter((booking) => booking.date >= today && ['pending', 'confirmed'].includes(booking.status)).map(({ date }) => date).sort()[0];
+      if (next) month = next.slice(0, 7);
+      firstLoad = false;
+    }
     render();
     return true;
   } catch (error) {
