@@ -32,6 +32,17 @@ export function isPasswordResetTokenValid({ userId, expiresAt, signature }, user
   return expected.length === received.length && timingSafeEqual(expected, received);
 }
 
+/** Adresse secrète de l'abonnement au calendrier. Elle change si AUTH_SECRET change. */
+export function createCalendarFeedToken(secret) {
+  return createHmac('sha256', secret).update('calendar-feed').digest('base64url');
+}
+
+export function isCalendarFeedTokenValid(token, secret) {
+  const expected = Buffer.from(createCalendarFeedToken(secret));
+  const received = Buffer.from(token);
+  return expected.length === received.length && timingSafeEqual(expected, received);
+}
+
 export function createId() {
   return randomUUID();
 }

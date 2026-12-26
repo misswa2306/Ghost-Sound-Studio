@@ -2,10 +2,11 @@
 <html lang="fr-CA">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b080e">
   <title>Administration · Ghost Sound Studio</title>
   <script src="/lang.js"></script>
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="/site.css">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 </head>
@@ -46,6 +47,22 @@
         <div class="booking-list" id="booking-list" aria-live="polite"></div>
       </section>
     </div>
+    <section class="page-section" id="agenda" aria-labelledby="agenda-title">
+      <h2 id="agenda-title">Ton agenda</h2>
+      <p>Abonne ton téléphone ou ton ordinateur : les demandes et les sessions confirmées y apparaissent toutes seules.</p>
+      <div class="actions">
+        <a class="btn btn-primary" id="feed-apple">iPhone, iPad ou Mac</a>
+        <a class="btn" id="feed-google" target="_blank" rel="noopener noreferrer">Android ou Google Agenda</a>
+        <button class="btn" id="feed-copy" type="button">Copier l’adresse</button>
+      </div>
+      <p class="muted small">Garde cette adresse pour toi : elle montre les noms de tes clients. Avec Google, une nouvelle réservation peut prendre plusieurs heures à apparaître.</p>
+      <div class="google-state">
+        <p class="status" id="google-status">Vérification de Google Agenda…</p>
+        <p class="muted" id="google-help"></p>
+        <button class="btn btn-small" id="google-sync" type="button" hidden>Synchroniser maintenant</button>
+      </div>
+      <p class="notice" id="agenda-notice" role="status" hidden></p>
+    </section>
   </main>
   <script type="module" src="/admin.js"></script>
 </body>

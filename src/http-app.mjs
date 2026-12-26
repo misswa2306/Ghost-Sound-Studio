@@ -4,6 +4,7 @@ import multer from 'multer';
 import path from 'node:path';
 import { ZodError } from 'zod';
 import { HttpError } from './errors.mjs';
+import { createCalendarFeedToken, isCalendarFeedTokenValid } from './security.mjs';
 import { publicStudioSettings } from './studio-settings.mjs';
 
 const SESSION_COOKIE = 'gss_session';
@@ -217,11 +218,32 @@ export function createApp({
     );
     response
       .type('text/calendar')
-      .set('Content-Disposition', 'attachment; filename="ghost-sound-studio-booking.ics"')
+      .set('Content-Disposition', 'inline; filename="ghost-sound-studio-booking.ics"')
       .send(body);
   });
 
+  // Lu par les applications d'agenda, qui ne peuvent pas se connecter : l'adresse secrète fait office de clé.
+  app.get('/api/calendrier/:file', async (request, response) => {
+    const token = request.params.file.replace(/\.ics$/, '');
+    if (!config.AUTH_SECRET || !isCalendarFeedTokenValid(token, config.AUTH_SECRET)) {
+      throw new HttpError(404, 'not_found', 'Page introuvable.');
+    }
+    response
+      .set('Cache-Control', 'private, no-store')
+      .type('text/calendar')
+      .send(await bookingService.getStudioFeed());
+  });
+
   app.use('/api/admin', requireAdmin);
+  app.get('/api/admin/calendar', async (_request, response) => {
+    response.set('Cache-Control', 'no-store').json({
+      google: config.googleCalendarConfigurationIncomplete ? 'incomplete' : await bookingService.getGoogleCalendarState(),
+      feedPath: `/api/calendrier/${createCalendarFeedToken(config.AUTH_SECRET)}.ics`
+    });
+  });
+  app.post('/api/admin/calendar/sync', async (_request, response) => {
+    response.json(await bookingService.syncGoogleCalendar());
+  });
   app.get('/api/admin/bookings', async (request, response) => {
     response.json({ bookings: await bookingService.listAdminBookings(request.query) });
   });

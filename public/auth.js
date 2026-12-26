@@ -54,16 +54,21 @@ let selectedAvatarFile = null;
 let avatarPreparing = false;
 
 async function api(url, options = {}) {
-  const response = await fetch(url, {
-    credentials: 'same-origin',
-    cache: 'no-store',
-    ...options,
-    headers: {
-      ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
-      ...options.headers
-    }
-  });
-  const result = await response.json();
+  let response;
+  try {
+    response = await fetch(url, {
+      credentials: 'same-origin',
+      cache: 'no-store',
+      ...options,
+      headers: {
+        ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+        ...options.headers
+      }
+    });
+  } catch {
+    throw new Error('Connexion impossible. Vérifie ton accès à Internet et réessaie.');
+  }
+  const result = await response.json().catch(() => ({}));
   if (!response.ok) {
     const error = new Error(result?.error?.message ?? 'Une erreur est survenue.');
     error.code = result?.error?.code;

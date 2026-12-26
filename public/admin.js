@@ -1,7 +1,7 @@
 import { createCalendar, shiftMonth } from './calendar.js';
 import { t } from './i18n.js';
 import {
-  api, confirmAction, describeSession, el, formatDate, formatPrice, goToLogin, icsUrl, setNotice, statusLabels, studioNow, typeLabels
+  api, confirmAction, describeSession, el, formatDate, formatPrice, goToLogin, icsUrl, sessionEnd, setNotice, statusLabels, studioNow, typeLabels
 } from './ui.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -12,6 +12,13 @@ let month = today.slice(0, 7);
 let selectedDay = '';
 let bookings = [];
 
+// Une demande dont la date est passée ne peut plus être confirmée.
+const isOver = (booking) => {
+  if (booking.type !== 'studio') return false;
+  const now = studioNow();
+  const end = sessionEnd(booking);
+  return `${end.date} ${end.time}` <= `${now.date} ${now.time}`;
+};
 const activeOn = (date) => bookings.filter((booking) => booking.date === date && ['pending', 'confirmed', 'completed'].includes(booking.status));
 
 const calendar = createCalendar($('#admin-calendar'), {
@@ -69,7 +76,7 @@ function createCard(booking) {
   const isStudio = booking.type === 'studio';
   const { client } = booking;
   const actions = el('div', { className: 'actions' });
-  const buttons = (transitions[booking.status] ?? []).map((action, index) => {
+  const buttons = (transitions[booking.status] ?? []).filter(({ status }) => status !== 'confirmed' || !isOver(booking)).map((action, index) => {
     const style = action.danger ? 'btn-danger' : index === 0 ? 'btn-primary' : '';
     const button = el('button', { type: 'button', className: `btn btn-small ${style}`, textContent: action.label });
     button.addEventListener('click', () => void changeStatus(booking, action, buttons));
@@ -128,9 +135,62 @@ async function load() {
   }
 }
 
+/* Agenda du studio */
+const agendaNotice = $('#agenda-notice');
+const googleStates = {
+  connected: ['status-confirmed', t('Google Agenda est connecté'), t('Une session confirmée s’ajoute tout de suite à ton agenda, et ce que tu y bloques n’est plus réservable. Pour annuler une session, passe par cette page.')],
+  off: ['', t('Google Agenda n’est pas connecté'), t('L’abonnement ci-dessus fonctionne quand même. La connexion directe permet aussi de bloquer des heures depuis Google. Les étapes sont dans le fichier README.')],
+  incomplete: ['status-pending', t('Google Agenda : réglage incomplet'), t('Il manque une des trois variables GOOGLE dans Vercel.')],
+  error: ['status-pending', t('Google Agenda ne répond pas'), t('Vérifie que l’agenda est partagé avec le compte de service et que la clé est bonne. Tant que ça dure, les heures libres ne s’affichent pas.')]
+};
+let feedUrl = '';
+
+async function loadAgenda() {
+  try {
+    const { google, feedPath } = await api('/api/admin/calendar');
+    const [className, title, help] = googleStates[google];
+    feedUrl = new URL(feedPath, window.location.origin).href;
+    const webcal = feedUrl.replace(/^https?:/, 'webcal:');
+    $('#feed-apple').href = webcal;
+    $('#feed-google').href = `https://calendar.google.com/calendar/render?${new URLSearchParams({ cid: webcal })}`;
+    $('#google-status').className = `status ${className}`;
+    $('#google-status').textContent = title;
+    $('#google-help').textContent = help;
+    $('#google-sync').hidden = google !== 'connected';
+  } catch (error) {
+    setNotice(agendaNotice, error.message, true);
+  }
+}
+
+$('#feed-copy').addEventListener('click', async () => {
+  if (!feedUrl) return;
+  try {
+    await navigator.clipboard.writeText(feedUrl);
+    setNotice(agendaNotice, 'Adresse copiée. Colle-la dans ton application d’agenda.');
+  } catch {
+    // Certains navigateurs refusent la copie : l'adresse reste visible pour la copier à la main.
+    setNotice(agendaNotice, feedUrl);
+  }
+});
+$('#google-sync').addEventListener('click', async ({ currentTarget: button }) => {
+  button.disabled = true;
+  try {
+    const { added } = await api('/api/admin/calendar/sync', { method: 'POST', json: {} });
+    setNotice(agendaNotice, added ? t('Sessions ajoutées à Google Agenda : {added}.', { added }) : t('Google Agenda est déjà à jour.'));
+  } catch (error) {
+    setNotice(agendaNotice, error.message, true);
+  }
+  button.disabled = false;
+});
+
 $('#filter-type').addEventListener('change', render);
 $('#filter-status').addEventListener('change', render);
 $('#clear-day').addEventListener('click', () => { selectedDay = ''; render(); });
 $('#refresh').addEventListener('click', () => void load());
 render();
 void load();
+void loadAgenda();
+// L'écran reste à jour quand on revient sur l'onglet ou sur l'application.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && !document.querySelector('dialog[open]')) void load();
+});

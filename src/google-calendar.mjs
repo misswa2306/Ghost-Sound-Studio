@@ -1,4 +1,5 @@
 import { google } from 'googleapis';
+import { studioSettings } from './studio-settings.mjs';
 import { addCalendarDays, STUDIO_TIME_ZONE, zonedDateTimeToUtc } from './time-zone.mjs';
 
 const GOOGLE_CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar';
@@ -77,6 +78,11 @@ export class GoogleCalendarService {
       .filter((event) => event.start < dayEnd && event.end > dayStart);
   }
 
+  /** Vérifie que l'agenda répond et que le compte de service y a accès. */
+  async check() {
+    await this.calendar.events.list({ calendarId: this.calendarId, maxResults: 1 });
+  }
+
   async createStudioEvent(booking, client) {
     const eventId = eventIdForBooking(booking.id);
     const end = endDateAndTime(booking);
@@ -89,6 +95,7 @@ export class GoogleCalendarService {
         `Courriel : ${client.email}`,
         `Notes : ${booking.notes || 'Aucune'}`
       ].join('\n'),
+      location: studioSettings.address,
       start: {
         dateTime: zonedDateTimeToUtc(booking.date, booking.start_time).toISOString(),
         timeZone: STUDIO_TIME_ZONE
@@ -110,6 +117,14 @@ export class GoogleCalendarService {
       if (googleStatus(error) !== 409) throw error;
       const existing = await this.calendar.events.get({ calendarId: this.calendarId, eventId });
       if (!existing.data.id) throw new Error('Impossible de retrouver l’événement Google Calendar après un conflit.');
+      // Google garde l'identifiant d'un événement supprimé : il faut le rétablir, pas le recréer.
+      if (existing.data.status === 'cancelled') {
+        await this.calendar.events.update({
+          calendarId: this.calendarId,
+          eventId,
+          requestBody: { ...requestBody, status: 'confirmed' }
+        });
+      }
       return existing.data.id;
     }
   }
@@ -128,7 +143,7 @@ export function createGoogleCalendarService(config, googleClient = google) {
   const auth = new googleClient.auth.JWT(
     config.GOOGLE_SERVICE_ACCOUNT_EMAIL,
     undefined,
-    config.GOOGLE_PRIVATE_KEY.replace(/\\n/g, '\n'),
+    config.GOOGLE_PRIVATE_KEY.replace(/^"|"$/g, '').replace(/\\n/g, '\n'),
     [GOOGLE_CALENDAR_SCOPE]
   );
   return new GoogleCalendarService({

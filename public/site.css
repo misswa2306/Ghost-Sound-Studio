@@ -25,7 +25,8 @@
   --neon-violet: #9a5cff;
   --neon-lime: #8be02a;
   --neon-blue: #35b8ff;
-  --gutter: max(5vw, 20px);
+  --side: max(20px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); /* encoche en mode paysage */
+  --gutter: max(5vw, var(--side));
   --radius: 3px;
   --round: 999px; /* boutons */
 }
@@ -33,12 +34,15 @@
 *, *::before, *::after { box-sizing: border-box; }
 * { margin: 0; min-width: 0; }
 [hidden] { display: none !important; }
-html { scroll-behavior: smooth; scroll-padding-top: 88px; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-body { min-height: 100vh; background: var(--bg); color: var(--ink); font: 400 1rem/1.65 Manrope, system-ui, sans-serif; overflow-x: clip; }
+html { scroll-behavior: smooth; -webkit-tap-highlight-color: transparent; scroll-padding-top: 88px; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { min-height: 100vh; min-height: 100dvh; background: var(--bg); color: var(--ink); font: 400 1rem/1.65 Manrope, system-ui, sans-serif; overflow-x: hidden; overflow-x: clip; }
+/* La page ne défile plus derrière une fenêtre ouverte. */
+html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
 img { display: block; max-width: 100%; }
 a { color: inherit; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
+a, button, label, summary, input { touch-action: manipulation; }
 button:disabled { cursor: not-allowed; }
 fieldset { padding: 0; border: 0; }
 :focus-visible { outline: 2px solid var(--rose-light); outline-offset: 3px; }
@@ -46,7 +50,7 @@ fieldset { padding: 0; border: 0; }
 h1, h2, h3 { font-weight: 400; text-wrap: balance; }
 h1, h2 { color: #fff4fb; font-family: var(--tag); line-height: 1.12; letter-spacing: .01em; }
 /* La lueur suit la couleur --neon de chaque section. */
-h1, h2, .steps li::before { text-shadow: 0 0 .03em #fff, 0 0 .14em var(--neon), 0 0 .38em var(--neon), 0 0 .9em color-mix(in srgb, var(--neon) 60%, transparent); }
+h1, h2, .steps li::before { text-shadow: 0 0 .03em #fff, 0 0 .14em var(--neon), 0 0 .38em var(--neon); text-shadow: 0 0 .03em #fff, 0 0 .14em var(--neon), 0 0 .38em var(--neon), 0 0 .9em color-mix(in srgb, var(--neon) 60%, transparent); }
 h3 { font-family: var(--title); line-height: 1.15; }
 h1 { font-size: clamp(2.6rem, 5.6vw, 4.2rem); }
 h2 { font-size: clamp(3rem, 7.4vw, 6rem); }
@@ -178,10 +182,10 @@ p { max-width: 62ch; }
 
 /* Fenêtres */
 .dialog { box-shadow: 0 0 24px #ff3fb44d, 0 0 90px #ff3fb42e; }
-.dialog { width: min(920px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); margin: auto; padding: 0; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); color: var(--ink); overflow: auto; overscroll-behavior: contain; }
+.dialog { width: min(920px, calc(100vw - 24px)); max-width: none; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); margin: auto; padding: 0; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); color: var(--ink); overflow: auto; overscroll-behavior: contain; }
 .dialog::backdrop { background: #050307d9; }
 .dialog-small { width: min(460px, calc(100vw - 24px)); }
-.dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.2rem clamp(1.1rem, 3.5vw, 2.2rem); border-bottom: 1px solid var(--line); }
+.dialog-head { position: sticky; z-index: 2; top: 0; background: var(--panel); display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.2rem clamp(1.1rem, 3.5vw, 2.2rem); border-bottom: 1px solid var(--line); }
 .dialog-head h2 { font-size: clamp(1.9rem, 4vw, 2.6rem); }
 .dialog-close { border-radius: 50%; display: grid; flex: 0 0 44px; height: 44px; place-items: center; border: 0; background: none; color: var(--muted); font-size: 1.8rem; line-height: 1; }
 .dialog-close:hover { background: #ffffff12; color: var(--ink); }
@@ -243,6 +247,9 @@ p { max-width: 62ch; }
 .field span:not(.field-name, .password-control) { color: var(--muted); font-weight: 400; font-size: .875rem; }
 .field input, .field textarea, .field select { width: 100%; min-height: 50px; padding: .7rem .9rem; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--field); font-size: 1rem; font-weight: 400; }
 .field textarea { resize: vertical; }
+/* Safari dessine ses propres listes : même apparence partout. */
+.field select { -webkit-appearance: none; appearance: none; padding-right: 2.6rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23b7acbc' stroke-width='1.6'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E"); background-position: right 1rem center; background-size: 12px; background-repeat: no-repeat; }
+.field select option { background: var(--field); color: var(--ink); }
 .field input:hover, .field textarea:hover, .field select:hover { border-color: var(--muted); }
 .field input:focus-visible, .field textarea:focus-visible, .field select:focus-visible { border-color: #ffc4ea; outline: 1px solid #ffc4ea; outline-offset: 0; box-shadow: 0 0 14px #ff3fb466; }
 .field input[aria-invalid="true"] { border-color: var(--danger); }
@@ -261,12 +268,12 @@ legend { padding: 0; margin-bottom: .4rem; font-weight: 600; font-size: .95rem; 
 .field-error { color: var(--danger); font-size: .875rem; }
 
 /* Compte */
-.auth-layout { display: grid; min-height: calc(100vh - 72px); }
+.auth-layout { display: grid; min-height: calc(100vh - 72px); min-height: calc(100dvh - 72px); }
 .auth-photo { display: none; position: relative; }
 .auth-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .auth-photo::after { position: absolute; inset: 0; background: linear-gradient(#0b080e00 50%, #0b080ed9); content: ""; }
 .auth-photo p { position: absolute; z-index: 1; right: 2.5rem; bottom: 2.5rem; left: 2.5rem; font: 400 clamp(1.5rem, 2.4vw, 2.2rem)/1.25 var(--title); }
-.auth-panel { align-self: center; width: min(560px, 100%); margin: 0 auto; padding: clamp(2.2rem, 6vw, 4.5rem) 20px; }
+.auth-panel { align-self: center; width: min(560px, 100%); margin: 0 auto; padding: clamp(2.2rem, 6vw, 4.5rem) var(--side); }
 .auth-panel > * + * { margin-top: 1.6rem; }
 .auth-panel h1 + p { margin-top: 1.1rem; color: var(--muted); }
 .stack { display: grid; gap: 1.3rem; }
@@ -286,7 +293,7 @@ legend { padding: 0; margin-bottom: .4rem; font-weight: 600; font-size: .95rem; 
 .file-input:focus-visible + .btn { outline: 2px solid var(--rose-light); outline-offset: 3px; }
 .file-input:disabled + .btn { opacity: .45; }
 
-.page { width: min(1080px, 100%); margin: 0 auto; padding: clamp(2.2rem, 6vw, 5rem) 20px clamp(4rem, 8vw, 7rem); }
+.page { width: min(1080px, 100%); margin: 0 auto; padding: clamp(2.2rem, 6vw, 5rem) var(--side) clamp(4rem, 8vw, 7rem); }
 .page-narrow { width: min(680px, 100%); }
 .page-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1.2rem 2rem; }
 .page-head p { margin-top: 1.1rem; color: var(--muted); }
@@ -318,6 +325,10 @@ legend { padding: 0; margin-bottom: .4rem; font-weight: 600; font-size: .95rem; 
 .admin-layout { display: grid; gap: 2.5rem 4rem; }
 .admin-layout h2 { font-size: clamp(1.8rem, 4vw, 2.6rem); }
 .admin-layout .filters { margin-top: 1.4rem; }
+.page-section > .actions, .google-state { margin-top: 1.4rem; }
+.page-section > .small { margin-top: 1rem; }
+.google-state { display: grid; justify-items: start; gap: .6rem; padding-top: 1.4rem; border-top: 1px solid var(--line); }
+#agenda .notice { margin-top: 1.4rem; overflow-wrap: anywhere; }
 .filters { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem; }
 .filters .field { flex: 1 1 160px; }
 
@@ -386,6 +397,13 @@ legend { padding: 0; margin-bottom: .4rem; font-weight: 600; font-size: .95rem; 
   .hero-light { animation: neon-breathe 7s ease-in-out infinite; }
   .equalizer.is-playing span { animation: bar-a var(--speed) ease-in-out var(--delay) infinite; }
   .equalizer.is-playing span:nth-child(odd) { animation-name: bar-b; }
+}
+/* Sur un écran tactile, l'effet de survol resterait allumé après un toucher. */
+@media (hover: none) {
+  .btn:not(.btn-primary):hover:not(:disabled) { border-color: var(--line-strong); background: transparent; box-shadow: none; }
+  .btn-primary:hover:not(:disabled) { border-color: var(--rose); background: var(--rose); box-shadow: 0 0 14px #ff3fb480, 0 0 38px #ff3fb438; }
+  .btn-danger:hover:not(:disabled) { border-color: #ff9db466; }
+  .btn:active:not(:disabled) { opacity: .75; }
 }
 @media (max-width: 379px) {
   .beta { display: none; }

@@ -330,6 +330,9 @@ for (const trigger of all('[data-booking]')) {
   });
 }
 
+// Safari et Firefox gardent la page en mémoire : après une connexion ou une déconnexion, on la relit.
+window.addEventListener('pageshow', (event) => { if (event.persisted) window.location.reload(); });
+
 showSettings();
 updateEstimate();
 await loadStudio();

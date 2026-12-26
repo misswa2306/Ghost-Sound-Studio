@@ -8,6 +8,7 @@ import { AuthService } from '../src/auth-service.mjs';
 import { BookingService } from '../src/booking-service.mjs';
 import { createSqliteDatabase } from '../src/database.mjs';
 import { Mailer } from '../src/mailer.mjs';
+import { createCalendarFeedToken, isCalendarFeedTokenValid } from '../src/security.mjs';
 import { openingHoursFor, studioSettings } from '../src/studio-settings.mjs';
 
 const migrationsRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'db', 'migrations');
@@ -157,4 +158,67 @@ test('changing the password keeps the current session and closes the others', as
   }, '127.0.0.1', sessionToken);
   assert.equal((await auth.getSession(sessionToken)).id, user.id);
   assert.equal(await auth.getSession(other.sessionToken), null);
+});
+
+test('the studio feed lists requests and confirmed sessions, not declined ones', async (context) => {
+  const { bookings, user } = await createFixture(context);
+  const pending = await bookings.createStudioBooking(user.id, { date: '2099-06-01', startTime: '23:00', durationHours: 2, notes: 'é'.repeat(100) });
+  const confirmed = await bookings.createStudioBooking(user.id, { date: '2099-06-03', startTime: '10:00', durationHours: 2 });
+  const rejected = await bookings.createStudioBooking(user.id, { date: '2099-06-04', startTime: '10:00', durationHours: 2 });
+  await bookings.updateBookingStatus(confirmed.id, user.id, { status: 'confirmed' });
+  await bookings.updateBookingStatus(rejected.id, user.id, { status: 'rejected' });
+  const feed = await bookings.getStudioFeed();
+  assert.match(feed, new RegExp(`UID:${pending.id}`));
+  assert.match(feed, /DTSTART;TZID=America\/Toronto:20990601T230000\r\nDTEND;TZID=America\/Toronto:20990602T010000/);
+  assert.match(feed, /STATUS:TENTATIVE/);
+  assert.match(feed, /STATUS:CONFIRMED/);
+  assert.ok(!feed.includes(rejected.id));
+  assert.ok(feed.split('\r\n').every((line) => Buffer.byteLength(line) <= 75));
+  assert.ok(feed.replace(/\r\n /g, '').includes('é'.repeat(100)));
+});
+
+test('the feed token depends on the secret', () => {
+  const token = createCalendarFeedToken(secret);
+  assert.ok(isCalendarFeedTokenValid(token, secret));
+  assert.ok(!isCalendarFeedTokenValid(token, `${secret}-2`));
+  assert.ok(!isCalendarFeedTokenValid('é', secret));
+});
+
+test('sync adds only the confirmed sessions Google does not have, without the migration', async (context) => {
+  const events = new Set();
+  const googleCalendar = {
+    enabled: false,
+    getStudioEventId: (id) => `gss${id}`,
+    listBusyIntervals: async () => [...events].map((eventId) => ({ eventId, start: new Date(0), end: new Date(0) })),
+    createStudioEvent: async (booking) => { events.add(`gss${booking.id}`); return `gss${booking.id}`; },
+    deleteEvent: async (eventId) => { events.delete(eventId); }
+  };
+  const { bookings, user } = await createFixture(context, {
+    migrations: ['001-auth.sql', '002-bookings.sql', '003-booking-workflow.sql'], googleCalendar
+  });
+  const booking = await bookings.createStudioBooking(user.id, { date: '2099-06-01', startTime: '10:00', durationHours: 2 });
+  await bookings.createStudioBooking(user.id, { date: '2099-06-02', startTime: '10:00', durationHours: 2 });
+  await bookings.updateBookingStatus(booking.id, user.id, { status: 'confirmed' });
+  await assert.rejects(() => bookings.syncGoogleCalendar(), /pas encore connecté/);
+  googleCalendar.enabled = true;
+  assert.deepEqual(await bookings.syncGoogleCalendar(), { added: 1, total: 1 });
+  assert.deepEqual(await bookings.syncGoogleCalendar(), { added: 0, total: 1 });
+  await bookings.updateBookingStatus(booking.id, user.id, { status: 'cancelled' });
+  assert.equal(events.size, 0);
+});
+
+test('one account cannot hold more than five pending requests', async (context) => {
+  const { bookings, user } = await createFixture(context);
+  for (let day = 1; day <= 5; day += 1) {
+    await bookings.createStudioBooking(user.id, { date: `2099-06-0${day}`, startTime: '10:00', durationHours: 2 });
+  }
+  await assert.rejects(() => bookings.createRemoteMixBooking(user.id, { notes: '' }), /5 demandes en attente/);
+});
+
+test('a request whose date has passed can be declined but not confirmed', async (context) => {
+  const { database, bookings, user } = await createFixture(context);
+  const booking = await bookings.createStudioBooking(user.id, { date: '2099-06-01', startTime: '10:00', durationHours: 2 });
+  await database.run('UPDATE bookings SET date = ? WHERE id = ?', '2020-01-01', booking.id);
+  await assert.rejects(() => bookings.updateBookingStatus(booking.id, user.id, { status: 'confirmed' }), /est passée/);
+  assert.equal((await bookings.updateBookingStatus(booking.id, user.id, { status: 'rejected' })).status, 'rejected');
 });

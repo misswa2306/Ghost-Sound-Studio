@@ -170,32 +170,54 @@ function calendarDate(date, time) {
   return `${date.replaceAll('-', '')}T${time.replace(':', '')}00`;
 }
 
-function createIcs(booking, lang) {
-  const isEnglish = lang === 'en';
+const ICS_STATUS = { pending: 'TENTATIVE', confirmed: 'CONFIRMED', completed: 'CONFIRMED' };
+
+// Le format .ics limite chaque ligne à 75 octets ; la suite commence par une espace.
+function foldIcsLine(line) {
+  const parts = [];
+  let part = '';
+  let size = 0;
+  for (const character of line) {
+    const length = Buffer.byteLength(character);
+    if (size + length > 74) {
+      parts.push(part);
+      part = ' ';
+      size = 1;
+    }
+    part += character;
+    size += length;
+  }
+  return [...parts, part].join('\r\n');
+}
+
+function icsEvent(booking, { summary, description }) {
   const start = calendarDate(booking.date, booking.start_time);
   const endDate = new Date(`${booking.date}T00:00:00.000Z`);
   endDate.setUTCMinutes(timeToMinutes(booking.start_time) + booking.duration_hours * 60);
-  const end = `${endDate.toISOString().slice(0, 10).replaceAll('-', '')}T${endDate.toISOString().slice(11, 16).replace(':', '')}00`;
+  const end = calendarDate(endDate.toISOString().slice(0, 10), endDate.toISOString().slice(11, 16));
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const statusLabel = (isEnglish ? {
-    pending: 'pending',
-    confirmed: 'confirmed',
-    rejected: 'declined',
-    cancelled: 'cancelled',
-    completed: 'completed'
-  } : {
-    pending: 'en attente',
-    confirmed: 'confirmée',
-    rejected: 'refusée',
-    cancelled: 'annulée',
-    completed: 'terminée'
-  })[booking.status] ?? booking.status;
+  return [
+    'BEGIN:VEVENT',
+    `UID:${booking.id}@ghostsoundstudio.local`,
+    `DTSTAMP:${stamp}`,
+    `DTSTART;TZID=America/Toronto:${start}`,
+    `DTEND;TZID=America/Toronto:${end}`,
+    `SUMMARY:${escapeIcsText(summary)}`,
+    `DESCRIPTION:${escapeIcsText(description)}`,
+    `LOCATION:${escapeIcsText(studioSettings.address)}`,
+    `STATUS:${ICS_STATUS[booking.status] ?? 'CANCELLED'}`,
+    'END:VEVENT'
+  ];
+}
+
+function icsCalendar(events, headers = []) {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//Ghost Sound Studio//Bookings//FR-CA',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
+    ...headers,
     'BEGIN:VTIMEZONE',
     'TZID:America/Toronto',
     'X-LIC-LOCATION:America/Toronto',
@@ -214,20 +236,34 @@ function createIcs(booking, lang) {
     'RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU',
     'END:STANDARD',
     'END:VTIMEZONE',
-    'BEGIN:VEVENT',
-    `UID:${booking.id}@ghostsoundstudio.local`,
-    `DTSTAMP:${stamp}`,
-    `DTSTART;TZID=America/Toronto:${start}`,
-    `DTEND;TZID=America/Toronto:${end}`,
-    `SUMMARY:${escapeIcsText(`${isEnglish ? 'Studio session' : 'Session studio'} · ${studioSettings.name}`)}`,
-    `DESCRIPTION:${escapeIcsText(`${isEnglish ? 'Booking' : 'Réservation'} ${statusLabel} · ${booking.duration_hours} h`)}`,
-    `LOCATION:${escapeIcsText(studioSettings.address)}`,
-    `STATUS:${{ pending: 'TENTATIVE', confirmed: 'CONFIRMED', completed: 'CONFIRMED' }[booking.status] ?? 'CANCELLED'}`,
-    'END:VEVENT',
+    ...events.flat(),
     'END:VCALENDAR'
   ];
-  return `${lines.join('\r\n')}\r\n`;
+  return `${lines.map(foldIcsLine).join('\r\n')}\r\n`;
 }
+
+function createIcs(booking, lang) {
+  const isEnglish = lang === 'en';
+  const statusLabel = (isEnglish ? {
+    pending: 'pending',
+    confirmed: 'confirmed',
+    rejected: 'declined',
+    cancelled: 'cancelled',
+    completed: 'completed'
+  } : {
+    pending: 'en attente',
+    confirmed: 'confirmée',
+    rejected: 'refusée',
+    cancelled: 'annulée',
+    completed: 'terminée'
+  })[booking.status] ?? booking.status;
+  return icsCalendar([icsEvent(booking, {
+    summary: `${isEnglish ? 'Studio session' : 'Session studio'} · ${studioSettings.name}`,
+    description: `${isEnglish ? 'Booking' : 'Réservation'} ${statusLabel} · ${booking.duration_hours} h`
+  })]);
+}
+
+const MAX_PENDING_REQUESTS = 5;
 
 export class BookingService {
   constructor({ database, googleCalendar = null, mailer = null }) {
@@ -370,6 +406,7 @@ export class BookingService {
         // Verrou commun à toutes les dates : une session de nuit touche deux jours.
         await transaction.get('SELECT pg_advisory_xact_lock(hashtext(?))', 'studio-bookings');
       }
+      await this.assertCanRequest(userId, transaction);
       const busyIntervals = await this.getBusyIntervals(booking.date, transaction);
       if (busyIntervals.some((interval) => overlaps(interval, requestedInterval))) {
         throw new HttpError(409, 'booking_slot_taken', 'Ce créneau chevauche déjà une indisponibilité dans l’agenda du studio.');
@@ -398,6 +435,18 @@ export class BookingService {
     return this.announceRequest(publicBooking(bookingRow), userId);
   }
 
+  // Sans limite, un seul compte pourrait bloquer tout le calendrier avec des demandes.
+  async assertCanRequest(userId, database = this.database) {
+    const row = await database.get(`
+      SELECT COUNT(*) AS total
+      FROM bookings
+      WHERE user_id = ? AND status = 'pending' AND (type = 'remote_mix' OR date >= ?)
+    `, userId, localDateString());
+    if (Number(row.total) >= MAX_PENDING_REQUESTS) {
+      throw new HttpError(409, 'too_many_requests', 'Tu as déjà 5 demandes en attente. Attends une réponse ou annule une demande.');
+    }
+  }
+
   async announceRequest(booking, userId) {
     if (this.mailer?.enabled) await this.mailer.bookingRequested(booking, await this.getClient(userId));
     return booking;
@@ -405,6 +454,7 @@ export class BookingService {
 
   async createRemoteMixBooking(userId, input) {
     const booking = remoteMixBookingSchema.parse(input);
+    await this.assertCanRequest(userId);
     const id = randomUUID();
     const createdAt = Date.now();
     await this.database.run(`
@@ -508,6 +558,14 @@ export class BookingService {
           throw new HttpError(400, 'invalid_status_transition', `Transition ${booking.status} → ${status} interdite.`);
         }
 
+        if (
+          status === 'confirmed'
+          && booking.type === 'studio'
+          && localInterval(booking.date, booking.start_time, booking.duration_hours).end <= new Date()
+        ) {
+          throw new HttpError(400, 'booking_in_past', 'La date de cette demande est passée. Tu peux seulement la refuser.');
+        }
+
         const client = {
           email: booking.email,
           display_name: booking.display_name,
@@ -538,6 +596,14 @@ export class BookingService {
           createdEventId = await this.googleCalendar.createStudioEvent(booking, client);
           googleEventId = createdEventId;
         }
+        if (
+          status === 'cancelled'
+          && booking.status === 'confirmed'
+          && booking.type === 'studio'
+          && this.googleCalendar?.enabled
+        ) {
+          googleEventId ??= this.googleCalendar.getStudioEventId?.(booking.id) ?? '';
+        }
         if (status === 'cancelled' && googleEventId && this.googleCalendar?.enabled) {
           deletedEventBooking = { booking, client };
           await this.googleCalendar.deleteEvent(googleEventId);
@@ -546,8 +612,8 @@ export class BookingService {
 
         const changedAt = Date.now();
         await transaction.run('UPDATE bookings SET status = ? WHERE id = ?', status, bookingId);
-        // La colonne vient de la migration 005 : on n'y touche que si l'agenda Google sert.
-        if (googleEventId !== booking.google_event_id) {
+        // Avant la migration 005, la colonne n'existe pas : l'identifiant se recalcule depuis la réservation.
+        if ('google_event_id' in booking && googleEventId !== booking.google_event_id) {
           await transaction.run('UPDATE bookings SET google_event_id = ? WHERE id = ?', googleEventId, bookingId);
         }
         await transaction.run(`
@@ -581,6 +647,67 @@ export class BookingService {
       }
       throw error;
     }
+  }
+
+  /** Ajoute à Google Agenda les sessions confirmées à venir qui n'y sont pas encore. */
+  async syncGoogleCalendar() {
+    if (!this.googleCalendar?.enabled) {
+      throw new HttpError(409, 'calendar_off', 'Google Agenda n’est pas encore connecté.');
+    }
+    const rows = await this.database.all(`
+      SELECT bookings.*, users.email, users.display_name, users.artist_name, users.phone
+      FROM bookings
+      JOIN users ON users.id = bookings.user_id
+      WHERE bookings.type = 'studio' AND bookings.status = 'confirmed' AND bookings.date >= ?
+      ORDER BY bookings.date
+    `, localDateString());
+    if (!rows.length) return { added: 0, total: 0 };
+    const events = await this.googleCalendar.listBusyIntervals(rows[0].date, addCalendarDays(rows.at(-1).date, 1));
+    const known = new Set(events.map(({ eventId }) => eventId));
+    const missing = rows.filter((row) => !known.has(this.googleCalendar.getStudioEventId(row.id)));
+    for (const booking of missing) {
+      const eventId = await this.googleCalendar.createStudioEvent(booking, booking);
+      if ('google_event_id' in booking) {
+        await this.database.run('UPDATE bookings SET google_event_id = ? WHERE id = ?', eventId, booking.id);
+      }
+    }
+    return { added: missing.length, total: rows.length };
+  }
+
+  async getGoogleCalendarState() {
+    if (!this.googleCalendar?.enabled) return 'off';
+    try {
+      await this.googleCalendar.check();
+      return 'connected';
+    } catch (error) {
+      console.error('Google Agenda ne répond pas :', error.message);
+      return 'error';
+    }
+  }
+
+  /** Abonnement .ics du studio : demandes en attente et sessions confirmées. */
+  async getStudioFeed() {
+    const rows = await this.database.all(`
+      SELECT bookings.*, users.display_name, users.artist_name
+      FROM bookings
+      JOIN users ON users.id = bookings.user_id
+      WHERE bookings.type = 'studio'
+        AND bookings.date >= ?
+        AND bookings.status IN ('pending', 'confirmed', 'completed')
+      ORDER BY bookings.date, bookings.start_time
+    `, addCalendarDays(localDateString(), -60));
+    return icsCalendar(rows.map((booking) => {
+      const client = booking.artist_name || booking.display_name || 'Client';
+      return icsEvent(booking, {
+        summary: booking.status === 'pending' ? `À confirmer : ${client}` : `Session : ${client}`,
+        description: `${booking.duration_hours} h, ${booking.total_price} $${booking.notes ? `\nNotes : ${booking.notes}` : ''}`
+      });
+    }), [
+      'X-WR-CALNAME:Ghost Sound Studio',
+      'X-WR-TIMEZONE:America/Toronto',
+      'REFRESH-INTERVAL;VALUE=DURATION:PT1H',
+      'X-PUBLISHED-TTL:PT1H'
+    ]);
   }
 
   async getBookingCalendar(id, requesterId, isAdmin = false, lang = 'fr') {

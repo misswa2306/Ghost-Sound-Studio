@@ -38,6 +38,20 @@ Les variables sont décrites dans `.env.example`.
 
 - **Administration** : crée d'abord ton compte sur le site, puis ajoute son adresse dans `ADMIN_EMAILS`.
 - **Courriels** : ajoute `SMTP_HOST`, `SMTP_USER` et `SMTP_PASSWORD` pour activer les avis de réservation et « Mot de passe oublié ».
-- **Google Agenda** : lance d'abord `npm run db:migrate` sur la base en ligne, puis ajoute les trois variables `GOOGLE_…`.
+- **Google Agenda** : voir la section suivante.
+
+## Relier l'agenda
+
+**Abonnement, sans réglage.** Dans Administration, section « Ton agenda », abonne ton iPhone, ton Android ou ton ordinateur. Les demandes et les sessions confirmées s'affichent dans ton agenda. L'adresse est secrète, car elle montre les noms de tes clients. Pour la remplacer, change `AUTH_SECRET` dans Vercel : tout le monde devra se reconnecter.
+
+**Connexion directe à Google Agenda.** Une session confirmée s'ajoute tout de suite, et un événement marqué « Occupé » dans Google bloque ces heures sur le site.
+
+1. Dans [Google Cloud](https://console.cloud.google.com/), crée un projet et active « Google Calendar API ».
+2. Crée un compte de service, puis une clé JSON pour ce compte. Ne mets jamais ce fichier sur GitHub.
+3. Dans Google Agenda, partage l'agenda du studio avec l'adresse du compte de service, avec le droit de modifier les événements.
+4. Dans Vercel, ajoute `GOOGLE_CALENDAR_ID` (l'identifiant de l'agenda), `GOOGLE_SERVICE_ACCOUNT_EMAIL` (`client_email` dans le fichier JSON) et `GOOGLE_PRIVATE_KEY` (`private_key`), puis redéploie.
+5. Dans Administration, vérifie que « Google Agenda est connecté » s'affiche, puis appuie sur « Synchroniser maintenant » pour ajouter les sessions déjà confirmées.
+
+Annule toujours une session depuis le site : la supprimer dans Google ne prévient pas le client.
 
 Le dossier `data/` contient les comptes et les réservations de ton ordinateur. Il n'est jamais envoyé sur GitHub.

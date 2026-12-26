@@ -133,7 +133,7 @@ test('admin routes and page return 401 to guests and 403 to regular users', asyn
     assert.equal(response.status, 404);
   }
 
-  for (const route of ['/admin', '/admin.html', '/api/admin/bookings', '/api/admin/stats', '/api/admin/not-a-route']) {
+  for (const route of ['/admin', '/admin.html', '/api/admin/bookings', '/api/admin/stats', '/api/admin/calendar', '/api/admin/not-a-route']) {
     assert.equal((await fetch(`${baseUrl}${route}`)).status, 401, `${route} should require authentication`);
     const clientResponse = await fetch(`${baseUrl}${route}`, {
       headers: { Cookie: 'gss_session=client-session' }
