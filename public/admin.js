@@ -59,7 +59,7 @@
       if (booking.client.phone) main.append(text('p', '', booking.client.phone));
       const sessionInfo = booking.type === 'studio'
         ? `${booking.date} à ${booking.startTime} · ${booking.durationHours} h`
-        : 'À distance · Paiement EMT (Interac)';
+        : 'À distance · Paiement Virment (Interac)';
       main.append(text('p', '', sessionInfo));
       if (booking.notes) main.append(text('p', '', `Notes : ${booking.notes}`));
       main.append(text('p', 'price', `${booking.totalPrice} $`));

@@ -74,6 +74,23 @@
   const accountMenu = document.querySelector('[data-account-menu]');
   const accountMenuMessage = document.querySelector('[data-account-menu-message]');
   const accountLogoutButton = document.querySelector('[data-account-logout]');
+  const bookingPathTabs = document.querySelector('.booking-path-tabs');
+  const newBookingPanel = document.querySelector('#booking-new');
+  const returningBookingPanel = document.querySelector('#booking-returning');
+  const bookingIntro = document.querySelector('.booking-intro');
+  const returningBookingSteps = [...returningBookingPanel.querySelectorAll('.booking-steps li > span:last-child')];
+  const returningBookingLink = returningBookingPanel.querySelector('[data-booking-trigger]');
+  const returningSessionsLink = returningBookingPanel.querySelector('.section-actions .btn-outline');
+  const defaultBookingIntro = bookingIntro.textContent;
+  const defaultReturningStepText = returningBookingSteps.map((step) => step.textContent);
+  const defaultReturningLink = {
+    text: returningBookingLink.textContent,
+    href: returningBookingLink.getAttribute('href')
+  };
+  const defaultSessionsLink = {
+    text: returningSessionsLink.textContent,
+    href: returningSessionsLink.getAttribute('href')
+  };
   let bookingRefreshTimer;
 
   function getAuthenticatedUser(result) {
@@ -98,6 +115,42 @@
       link.hidden = authenticated;
     });
     accountMenu.hidden = !authenticated;
+    bookingPathTabs.hidden = authenticated;
+    newBookingPanel.hidden = authenticated;
+    returningBookingPanel.hidden = !authenticated;
+    if (authenticated) {
+      bookingIntro.textContent = 'Ton compte est connecté. Tu peux réserver ta prochaine session.';
+      returningBookingSteps.forEach((step, index) => {
+        step.textContent = [
+          'Ton compte est prêt pour une nouvelle réservation.',
+          'Choisis une session studio ou un mix à distance.',
+          'Suis ensuite ta demande dans Mes sessions.'
+        ][index];
+      });
+      returningBookingPanel.setAttribute('role', 'region');
+      returningBookingPanel.removeAttribute('aria-labelledby');
+      returningBookingPanel.setAttribute('aria-label', 'Réserver avec ton compte connecté');
+      returningBookingLink.textContent = 'Réserver une séance';
+      returningBookingLink.href = '/?openBooking=1';
+      returningBookingLink.classList.remove('btn-login');
+      returningBookingLink.classList.add('btn-primary');
+      returningSessionsLink.textContent = 'Mes sessions';
+      returningSessionsLink.href = '/mes-sessions';
+    } else {
+      bookingIntro.textContent = defaultBookingIntro;
+      returningBookingSteps.forEach((step, index) => {
+        step.textContent = defaultReturningStepText[index];
+      });
+      returningBookingPanel.setAttribute('role', 'tabpanel');
+      returningBookingPanel.setAttribute('aria-labelledby', 'booking-returning-tab');
+      returningBookingPanel.removeAttribute('aria-label');
+      returningBookingLink.textContent = defaultReturningLink.text;
+      returningBookingLink.href = defaultReturningLink.href;
+      returningBookingLink.classList.remove('btn-primary');
+      returningBookingLink.classList.add('btn-login');
+      returningSessionsLink.textContent = defaultSessionsLink.text;
+      returningSessionsLink.href = defaultSessionsLink.href;
+    }
     if (user) {
       const avatar = document.querySelector('[data-user-avatar]');
       const avatarUrl = user.avatarUrl;
@@ -130,7 +183,7 @@
       ? Number.isInteger(hours) && hours >= 2 && hours <= 10
         ? `Estimation : ${hours * 60} $ pour ${hours} h (minimum 120 $).`
         : 'Session studio : 60 $/h, de 2 à 10 h (120 $ minimum).'
-      : 'Mix à distance : 80 $ par EMT (Interac).';
+      : 'Mix à distance : 80 $ par Virment (Interac).';
     studioTotal.textContent = studio
       ? Number.isInteger(hours) && hours >= 2 && hours <= 10
         ? `Total calculé : ${hours * 60} $.`
@@ -399,6 +452,11 @@
     if (event.key === 'Escape') accountMenu.open = false;
   });
 
+  document.querySelectorAll('a[href^="/auth?mode=login"][href*="next=booking"]:not([data-booking-trigger])')
+    .forEach((trigger) => {
+      trigger.dataset.bookingTrigger = '';
+      trigger.dataset.unauthMode = 'login';
+    });
   document.querySelectorAll('[data-booking-trigger]').forEach((trigger) => {
     trigger.addEventListener('click', (event) => {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
