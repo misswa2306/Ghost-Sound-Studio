@@ -1,5 +1,6 @@
+import { t } from './i18n.js';
 import {
-  api, confirmAction, describeSession, el, formatDate, formatPrice, goToLogin, googleCalendarUrl,
+  api, confirmAction, describeSession, el, formatDate, formatPrice, goToLogin, googleCalendarUrl, icsUrl,
   sessionEnd, setNotice, statusLabels, studioNow, typeLabels
 } from './ui.js';
 
@@ -22,24 +23,24 @@ function createCard(booking, upcoming) {
   const actions = el('div', { className: 'actions' });
   if (upcoming && isStudio) {
     actions.append(
-      el('a', { className: 'link', href: googleCalendarUrl(booking), target: '_blank', rel: 'noopener noreferrer', textContent: 'Ajouter à Google Agenda' }),
-      el('a', { className: 'link', href: `/api/bookings/${encodeURIComponent(booking.id)}/ics`, textContent: 'Autre agenda (.ics)' })
+      el('a', { className: 'link', href: googleCalendarUrl(booking), target: '_blank', rel: 'noopener noreferrer', textContent: t('Ajouter à Google Agenda') }),
+      el('a', { className: 'link', href: icsUrl(booking), textContent: t('Autre agenda (.ics)') })
     );
   }
   if (upcoming && !isStudio) {
-    actions.append(el('a', { className: 'link', href: 'https://www.instagram.com/mixedbyvoid/', target: '_blank', rel: 'noopener noreferrer', textContent: 'Écrire à Void pour envoyer tes pistes' }));
+    actions.append(el('a', { className: 'link', href: 'https://www.instagram.com/mixedbyvoid/', target: '_blank', rel: 'noopener noreferrer', textContent: t('Écrire à Void pour envoyer tes pistes') }));
   }
   if (upcoming && booking.status === 'pending') {
-    const cancel = el('button', { type: 'button', className: 'btn btn-danger btn-small', textContent: 'Annuler la demande' });
+    const cancel = el('button', { type: 'button', className: 'btn btn-danger btn-small', textContent: t('Annuler la demande') });
     cancel.addEventListener('click', () => void cancelBooking(booking, cancel));
     actions.append(cancel);
   }
   return el('article', { className: 'booking' },
     el('div', {},
       el('h3', { textContent: isStudio ? formatDate(booking.date, true) : typeLabels.remote_mix }),
-      el('p', { textContent: isStudio ? `Session studio · ${describeSession(booking)}` : 'Paiement par virement Interac' }),
-      el('p', { textContent: `Total : ${formatPrice(booking.totalPrice)}` }),
-      booking.notes ? el('p', { textContent: `Notes : ${booking.notes}` }) : null),
+      el('p', { textContent: isStudio ? `${typeLabels.studio} · ${describeSession(booking)}` : t('Paiement par virement Interac') }),
+      el('p', { textContent: t('Total : {price}', { price: formatPrice(booking.totalPrice) }) }),
+      booking.notes ? el('p', { textContent: t('Notes : {notes}', { notes: booking.notes }) }) : null),
     el('span', { className: `status status-${booking.status}`, textContent: statusLabels[booking.status] ?? booking.status }),
     actions.childElementCount ? actions : null);
 }
@@ -51,16 +52,16 @@ function render() {
   const fill = (list, items, isUpcomingList, emptyText) => list.replaceChildren(...(items.length
     ? items.map((booking) => createCard(booking, isUpcomingList))
     : [el('p', { className: 'empty', textContent: emptyText })]));
-  fill(upcomingList, upcoming, true, 'Aucune session prévue pour le moment.');
-  fill(pastList, past, false, 'Tes sessions passées et tes demandes annulées apparaîtront ici.');
+  fill(upcomingList, upcoming, true, t('Aucune session prévue pour le moment.'));
+  fill(pastList, past, false, t('Tes sessions passées et tes demandes annulées apparaîtront ici.'));
   cancelHelp.hidden = !upcoming.some((booking) => booking.status === 'confirmed');
 }
 
 async function cancelBooking(booking, button) {
   const accepted = await confirmAction({
-    title: 'Annuler la demande',
-    message: 'L’heure redeviendra libre pour les autres. Tu pourras faire une nouvelle demande.',
-    confirmLabel: 'Annuler la demande',
+    title: t('Annuler la demande'),
+    message: t('L’heure redeviendra libre pour les autres. Tu pourras faire une nouvelle demande.'),
+    confirmLabel: t('Annuler la demande'),
     danger: true
   });
   if (!accepted) return;

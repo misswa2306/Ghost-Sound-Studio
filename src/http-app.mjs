@@ -212,7 +212,8 @@ export function createApp({
     const body = await bookingService.getBookingCalendar(
       request.params.id,
       request.authUser.id,
-      request.authUser.role === 'admin'
+      request.authUser.role === 'admin',
+      request.query.lang === 'en' ? 'en' : 'fr'
     );
     response
       .type('text/calendar')

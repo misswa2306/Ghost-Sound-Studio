@@ -1,4 +1,6 @@
 import { createCalendar, shiftMonth } from './calendar.js';
+import { fillTemplates, t } from './i18n.js';
+import './neon.js';
 import {
   api, authenticatedUser, avatarSource, el, formatDate, formatPrice, formatTime, googleCalendarUrl,
   sessionEnd, setNotice, studioNow
@@ -13,10 +15,21 @@ let studio = { minimumHours: 2, maximumHours: 10, hourlyRate: 60, remoteMixPrice
 function describeHours(openingHours) {
   const open = openingHours.filter(Boolean);
   const same = open.every((day) => day.open === open[0].open && day.close === open[0].close);
-  if (!open.length || !same) return 'Voir le calendrier';
-  if (open[0].open === '00:00' && open[0].close === '24:00') return open.length === 7 ? '24 h sur 24' : 'Voir le calendrier';
-  const close = open[0].close === '24:00' ? 'minuit' : formatTime(open[0].close);
-  return `De ${formatTime(open[0].open)} à ${close}`;
+  if (!open.length || !same) return t('Voir le calendrier');
+  if (open[0].open === '00:00' && open[0].close === '24:00') return open.length === 7 ? t('24 h sur 24') : t('Voir le calendrier');
+  const close = open[0].close === '24:00' ? t('minuit') : formatTime(open[0].close);
+  return t('De {start} à {end}', { start: formatTime(open[0].open), end: close });
+}
+
+function showSettings() {
+  fillTemplates({
+    minimumHours: studio.minimumHours,
+    maximumHours: studio.maximumHours,
+    hourlyRate: formatPrice(studio.hourlyRate),
+    remoteMixPrice: formatPrice(studio.remoteMixPrice),
+    minimumPrice: formatPrice(studio.minimumHours * studio.hourlyRate),
+    hours: studio.openingHours ? describeHours(studio.openingHours) : t('24 h sur 24')
+  });
 }
 
 async function loadStudio() {
@@ -25,12 +38,7 @@ async function loadStudio() {
   } catch {
     return; // La page contient déjà des valeurs de départ.
   }
-  const values = {
-    ...studio,
-    minimumPrice: studio.minimumHours * studio.hourlyRate,
-    hours: describeHours(studio.openingHours)
-  };
-  for (const element of all('[data-setting]')) element.textContent = values[element.dataset.setting];
+  showSettings();
   hours = Math.min(studio.maximumHours, Math.max(studio.minimumHours, hours));
   updateEstimate();
 }
@@ -49,10 +57,10 @@ function showUser(user) {
   for (const link of all('[data-member]')) link.hidden = !user;
   accountMenu.hidden = !user;
   if (!user) return;
-  $('[data-reserve-text]').textContent = 'Ton compte est connecté. Choisis une date et envoie ta demande.';
+  $('[data-reserve-text]').textContent = t('Ton compte est connecté. Choisis une date et envoie ta demande.');
   const avatar = $('[data-user-avatar]');
   avatar.src = avatarSource(user.avatarUrl);
-  avatar.alt = `Avatar de ${user.artistName || user.displayName || user.email}`;
+  avatar.alt = t('Avatar de {name}', { name: user.artistName || user.displayName || user.email });
 }
 
 $('[data-account-logout]').addEventListener('click', async (event) => {
@@ -114,7 +122,7 @@ const calendar = createCalendar($('#booking-calendar'), {
   maxMonth: shiftMonth(thisMonth, 12),
   describeDay(date) {
     const status = days.get(date)?.status ?? 'closed';
-    return { disabled: status !== 'open', className: `is-${status}`, label: dayLabels[status] ?? 'heures libres' };
+    return { disabled: status !== 'open', className: `is-${status}`, label: t(dayLabels[status] ?? 'heures libres') };
   },
   onSelect(date) {
     selectedDate = date;
@@ -137,7 +145,7 @@ function updateEstimate() {
   $('#booking-hours').textContent = `${hours} h`;
   $('[data-step="-1"]').disabled = hours <= studio.minimumHours;
   $('[data-step="1"]').disabled = hours >= studio.maximumHours;
-  continueButton.textContent = isStudio ? 'Choisir la date' : 'Envoyer la demande';
+  continueButton.textContent = t(isStudio ? 'Choisir la date' : 'Envoyer la demande');
   for (const total of all('[data-total]')) {
     total.textContent = formatPrice(isStudio ? hours * studio.hourlyRate : studio.remoteMixPrice);
   }
@@ -146,7 +154,7 @@ function updateEstimate() {
 function renderPlanner() {
   calendar.render({ month, today, selected: selectedDate });
   const slots = days.get(selectedDate)?.slots ?? [];
-  $('#booking-day-title').textContent = selectedDate ? formatDate(selectedDate) : 'Choisis un jour';
+  $('#booking-day-title').textContent = selectedDate ? formatDate(selectedDate) : t('Choisis un jour');
   $('#booking-slots-content').hidden = !slots.length;
 
   const inPeriod = (period) => slots.filter((slot) => slot >= period.from && slot < period.to);
@@ -155,7 +163,7 @@ function renderPlanner() {
   }
   $('#booking-periods').replaceChildren(...periods.map((period) => {
     const button = el('button', {
-      type: 'button', textContent: period.name, disabled: !inPeriod(period).length, 'aria-pressed': String(period.name === selectedPeriod)
+      type: 'button', textContent: t(period.name), disabled: !inPeriod(period).length, 'aria-pressed': String(period.name === selectedPeriod)
     });
     button.addEventListener('click', () => {
       selectedPeriod = period.name;
@@ -176,12 +184,15 @@ function renderPlanner() {
   }));
 
   submitButton.disabled = !selectedTime;
-  $('#booking-summary').textContent = selectedTime ? describeSelection() : 'Choisis une date et une heure.';
+  $('#booking-summary').textContent = selectedTime ? describeSelection() : t('Choisis une date et une heure.');
 }
 
 function describeSelection() {
   const end = sessionEnd({ date: selectedDate, startTime: selectedTime, durationHours: hours });
-  return `${formatDate(selectedDate)}, de ${formatTime(selectedTime)} à ${formatTime(end.time)}${end.date === selectedDate ? '' : ' le lendemain'}`;
+  const values = { date: formatDate(selectedDate), start: formatTime(selectedTime), end: formatTime(end.time) };
+  return end.date === selectedDate
+    ? t('{date}, de {start} à {end}', values)
+    : t('{date}, de {start} à {end} le lendemain', values);
 }
 
 async function loadMonth() {
@@ -189,7 +200,7 @@ async function loadMonth() {
   calendar.setLoading(true);
   days = new Map();
   renderPlanner();
-  calendarNote.textContent = 'Recherche des heures libres…';
+  calendarNote.textContent = t('Recherche des heures libres…');
   try {
     const result = await api(`/api/bookings/calendar?month=${month}&durationHours=${hours}`);
     if (request !== calendarRequest) return;
@@ -198,7 +209,7 @@ async function loadMonth() {
     if (!days.get(selectedDate)?.slots.includes(selectedTime)) selectedTime = '';
     if (days.get(selectedDate)?.status !== 'open') selectedDate = '';
     const hasOpening = result.days.some((day) => day.status === 'open');
-    calendarNote.textContent = hasOpening ? defaultCalendarNote : 'Aucune heure libre ce mois-ci. Regarde le mois suivant.';
+    calendarNote.textContent = hasOpening ? defaultCalendarNote : t('Aucune heure libre ce mois-ci. Regarde le mois suivant.');
   } catch (error) {
     if (request !== calendarRequest) return;
     if (error.status === 401) {
@@ -221,11 +232,11 @@ function showStep(step) {
 function showDone(booking) {
   const isStudio = booking.type === 'studio';
   $('#booking-done-text').textContent = isStudio
-    ? `${describeSelection()}. Total : ${formatPrice(booking.totalPrice)}.`
-    : `Mix à distance. Total : ${formatPrice(booking.totalPrice)}, par virement Interac.`;
+    ? t('{session}. Total : {price}.', { session: describeSelection(), price: formatPrice(booking.totalPrice) })
+    : t('Mix à distance. Total : {price}, par virement Interac.', { price: formatPrice(booking.totalPrice) });
   $('#booking-done-next').textContent = isStudio
-    ? 'Void doit encore la confirmer. Tu peux suivre sa réponse dans Mes sessions.'
-    : 'Écris maintenant à Void sur Instagram pour savoir où envoyer tes pistes.';
+    ? t('Void doit encore la confirmer. Tu peux suivre sa réponse dans Mes sessions.')
+    : t('Écris maintenant à Void sur Instagram pour savoir où envoyer tes pistes.');
   $('#booking-instagram').hidden = isStudio;
   $('#booking-google').hidden = !isStudio;
   if (isStudio) $('#booking-google').href = googleCalendarUrl(booking);
@@ -319,6 +330,7 @@ for (const trigger of all('[data-booking]')) {
   });
 }
 
+showSettings();
 updateEstimate();
 await loadStudio();
 const query = new URLSearchParams(window.location.search);

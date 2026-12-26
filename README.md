@@ -18,6 +18,10 @@ Garde chaque photo sous 500 Ko pour que le site reste rapide. Si le sujet de la 
 
 Tout est dans `src/studio-settings.mjs` : heures d'ouverture par jour, tarif à l'heure, prix du mix, durée minimale et maximale. L'accueil et le calendrier suivent. Seule exception : le tarif est aussi écrit dans la description pour Google, en haut de la page d'accueil.
 
+## Changer un texte (français et anglais)
+
+Le français est dans les pages. L'anglais est dans `public/translations.js`, une ligne par texte. Quand tu changes un texte français, change aussi sa ligne dans ce fichier. `npm test` donne la liste des textes sans version anglaise.
+
 ## Lancer le site sur ton ordinateur
 
 ```sh

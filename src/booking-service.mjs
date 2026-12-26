@@ -170,19 +170,26 @@ function calendarDate(date, time) {
   return `${date.replaceAll('-', '')}T${time.replace(':', '')}00`;
 }
 
-function createIcs(booking) {
+function createIcs(booking, lang) {
+  const isEnglish = lang === 'en';
   const start = calendarDate(booking.date, booking.start_time);
   const endDate = new Date(`${booking.date}T00:00:00.000Z`);
   endDate.setUTCMinutes(timeToMinutes(booking.start_time) + booking.duration_hours * 60);
   const end = `${endDate.toISOString().slice(0, 10).replaceAll('-', '')}T${endDate.toISOString().slice(11, 16).replace(':', '')}00`;
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const statusLabel = {
+  const statusLabel = (isEnglish ? {
+    pending: 'pending',
+    confirmed: 'confirmed',
+    rejected: 'declined',
+    cancelled: 'cancelled',
+    completed: 'completed'
+  } : {
     pending: 'en attente',
     confirmed: 'confirmée',
     rejected: 'refusée',
     cancelled: 'annulée',
     completed: 'terminée'
-  }[booking.status] ?? booking.status;
+  })[booking.status] ?? booking.status;
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -212,8 +219,8 @@ function createIcs(booking) {
     `DTSTAMP:${stamp}`,
     `DTSTART;TZID=America/Toronto:${start}`,
     `DTEND;TZID=America/Toronto:${end}`,
-    `SUMMARY:${escapeIcsText('Session studio · Ghost Sound Studio')}`,
-    `DESCRIPTION:${escapeIcsText(`Réservation ${statusLabel} · ${booking.duration_hours} h`)}`,
+    `SUMMARY:${escapeIcsText(`${isEnglish ? 'Studio session' : 'Session studio'} · ${studioSettings.name}`)}`,
+    `DESCRIPTION:${escapeIcsText(`${isEnglish ? 'Booking' : 'Réservation'} ${statusLabel} · ${booking.duration_hours} h`)}`,
     `LOCATION:${escapeIcsText(studioSettings.address)}`,
     `STATUS:${{ pending: 'TENTATIVE', confirmed: 'CONFIRMED', completed: 'CONFIRMED' }[booking.status] ?? 'CANCELLED'}`,
     'END:VEVENT',
@@ -576,7 +583,7 @@ export class BookingService {
     }
   }
 
-  async getBookingCalendar(id, requesterId, isAdmin = false) {
+  async getBookingCalendar(id, requesterId, isAdmin = false, lang = 'fr') {
     const booking = await this.database.get('SELECT * FROM bookings WHERE id = ?', id);
     if (!booking) throw new HttpError(404, 'booking_not_found', 'Réservation introuvable.');
     if (!isAdmin && booking.user_id !== requesterId) {
@@ -590,6 +597,6 @@ export class BookingService {
     ) {
       throw new HttpError(400, 'calendar_unavailable', 'Le calendrier est disponible pour les réservations Studio.');
     }
-    return createIcs(booking);
+    return createIcs(booking, lang);
   }
 }

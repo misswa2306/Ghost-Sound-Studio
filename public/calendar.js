@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 import { el, formatDate, formatMonth } from './ui.js';
 
 export function shiftMonth(month, offset) {
@@ -12,11 +13,11 @@ export function shiftMonth(month, offset) {
  */
 export function createCalendar(container, { minMonth, maxMonth, describeDay, onSelect, onMonth }) {
   const title = el('strong', { 'aria-live': 'polite' });
-  const previous = el('button', { type: 'button', textContent: '‹', 'aria-label': 'Mois précédent' });
-  const next = el('button', { type: 'button', textContent: '›', 'aria-label': 'Mois suivant' });
+  const previous = el('button', { type: 'button', textContent: '‹', 'aria-label': t('Mois précédent') });
+  const next = el('button', { type: 'button', textContent: '›', 'aria-label': t('Mois suivant') });
   const grid = el('div', { className: 'calendar-grid' });
   const week = el('div', { className: 'calendar-week', 'aria-hidden': 'true' }, ...['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam']
-    .map((name) => el('span', { textContent: name })));
+    .map((name) => el('span', { textContent: t(name) })));
   container.classList.add('calendar');
   container.replaceChildren(el('div', { className: 'calendar-head' }, previous, title, next), week, grid);
 

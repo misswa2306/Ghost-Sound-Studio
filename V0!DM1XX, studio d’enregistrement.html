@@ -20,12 +20,13 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="preload" href="/fonts/unbounded.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="/lang.js"></script>
   <link rel="stylesheet" href="/site.css">
 </head>
 <body class="has-tabbar">
 <header class="site-header over" data-header>
   <div class="brand-group">
-    <a class="logo" href="#top" aria-label="V0!DM1XX, accueil">V<i>0</i><em>!</em><b>DM1XX</b></a>
+    <a class="logo" translate="no" href="#top" aria-label="V0!DM1XX, accueil">V<i>0</i><em>!</em><b>DM1XX</b></a>
     <span class="beta">Bêta</span>
   </div>
   <nav class="site-links" aria-label="Navigation principale">
@@ -34,6 +35,7 @@
     <a href="#contact">Contact</a>
     <a href="/admin" data-admin-link hidden>Administration</a>
   </nav>
+  <button class="lang-switch" type="button" data-lang-switch lang="en" aria-label="View this site in English">EN</button>
   <a class="text-link" href="/auth?mode=login" data-login-link>Se connecter</a>
   <a class="btn btn-primary btn-small hide-small" href="/auth?mode=login&amp;next=booking" data-booking>Réserver</a>
   <details class="account-menu" data-account-menu hidden>
@@ -52,8 +54,9 @@
   <section class="hero">
     <!-- PHOTO : remplace public/images/regie.jpg en gardant le même nom. -->
     <img src="/images/regie.jpg" width="3120" height="1750" fetchpriority="high" alt="La régie du studio avec ses moniteurs, un piano, un divan et un jeu d’échecs">
+    <div class="hero-light" aria-hidden="true"></div>
     <div class="hero-content">
-      <h1 class="wordmark" aria-label="V0!DM1XX">V<i>0</i><em>!</em><b>DM1XX</b></h1>
+      <h1 class="wordmark" translate="no" aria-label="V0!DM1XX">V<i>0</i><em>!</em><b>DM1XX</b></h1>
       <div class="hero-foot">
         <p>Ghost Sound Studio, à Laval. Enregistrement, mix et mastering avec Void.</p>
         <div class="actions">
@@ -64,16 +67,18 @@
     </div>
   </section>
 
+  <div class="equalizer" data-equalizer aria-hidden="true"></div>
+
   <dl class="facts">
-    <div><dt>Session studio</dt><dd><span data-setting="hourlyRate">60</span> $ l’heure</dd></div>
-    <div><dt>Horaire</dt><dd data-setting="hours">24 h sur 24</dd></div>
+    <div><dt>Session studio</dt><dd data-template="{hourlyRate} l’heure">60 $ l’heure</dd></div>
+    <div><dt>Horaire</dt><dd data-template="{hours}">24 h sur 24</dd></div>
     <div><dt>Micro</dt><dd>Neumann U87</dd></div>
     <div><dt>Ingénieur de mix</dt><dd>Void</dd></div>
   </dl>
 
   <section class="section room" id="cabine">
     <!-- PHOTO : remplace public/images/cabine.jpg en gardant le même nom. -->
-    <img class="room-photo" src="/images/cabine.jpg" width="1100" height="1467" loading="lazy" alt="La cabine d’enregistrement vue à travers la vitre">
+    <div class="neon-frame"><img class="room-photo" src="/images/cabine.jpg" width="1100" height="1467" loading="lazy" alt="La cabine d’enregistrement vue à travers la vitre"></div>
     <div class="room-text">
       <h2>La cabine</h2>
       <p>Séparée de la régie par une grande vitre. Tu es seul avec le micro, et tu vois la session à l’écran.</p>
@@ -85,7 +90,7 @@
     <!-- PHOTO : remplace public/images/micro.jpg en gardant le même nom. -->
     <img src="/images/micro.jpg" width="931" height="1556" loading="lazy" alt="Micro à condensateur Neumann U87 sur sa suspension">
     <div>
-      <h2>Neumann<br>U87</h2>
+      <h2 translate="no">Neumann<br>U87</h2>
       <p>Le micro qui t’attend dans la cabine.</p>
     </div>
   </section>
@@ -99,8 +104,8 @@
           <p>Enregistrement, mix et mastering inclus.</p>
         </div>
         <div>
-          <p class="price"><span data-setting="hourlyRate">60</span> $ <small>l’heure</small></p>
-          <p>Minimum <span data-setting="minimumHours">2</span> h, soit <span data-setting="minimumPrice">120</span> $.</p>
+          <p class="price"><span data-template="{hourlyRate}">60 $</span> <small>l’heure</small></p>
+          <p data-template="Minimum {minimumHours} h, soit {minimumPrice}.">Minimum 2 h, soit 120 $.</p>
         </div>
         <a class="btn" href="/auth?mode=login&amp;next=booking&amp;service=studio" data-booking="studio">Choisir une date</a>
       </article>
@@ -110,7 +115,7 @@
           <p>Tu envoies tes pistes, Void fait le mix.</p>
         </div>
         <div>
-          <p class="price"><span data-setting="remoteMixPrice">80</span> $</p>
+          <p class="price" data-template="{remoteMixPrice}">80 $</p>
           <p>Paiement par virement Interac.</p>
         </div>
         <a class="btn" href="/auth?mode=login&amp;next=booking&amp;service=remote" data-booking="remote">Demander un mix</a>
@@ -131,7 +136,7 @@
       <p class="muted">Une question avant de réserver ? Écris à <a href="https://www.instagram.com/mixedbyvoid/" target="_blank" rel="noopener noreferrer">@mixedbyvoid sur Instagram</a>.</p>
     </div>
     <ol class="steps">
-      <li><div><h3>Choisis ton service</h3><p>Une session au studio, de <span data-setting="minimumHours">2</span> à <span data-setting="maximumHours">10</span> heures, ou un mix à distance.</p></div></li>
+      <li><div><h3>Choisis ton service</h3><p data-template="Une session au studio, de {minimumHours} à {maximumHours} heures, ou un mix à distance.">Une session au studio, de 2 à 10 heures, ou un mix à distance.</p></div></li>
       <li><div><h3>Choisis la date et l’heure</h3><p>Le calendrier montre seulement les heures libres.</p></div></li>
       <li><div><h3>Attends la confirmation</h3><p>Void confirme ta demande. Tu peux la suivre ou l’annuler dans Mes sessions.</p></div></li>
     </ol>
@@ -181,19 +186,19 @@
           <label class="service-option">
             <input type="radio" name="service" value="studio" checked>
             <strong>Session studio</strong>
-            <b><span data-setting="hourlyRate">60</span> $/h</b>
+            <b data-template="{hourlyRate}/h">60 $/h</b>
             <span class="muted">Enregistrement, mix et mastering inclus.</span>
           </label>
           <label class="service-option">
             <input type="radio" name="service" value="remote">
             <strong>Mix à distance</strong>
-            <b><span data-setting="remoteMixPrice">80</span> $</b>
+            <b data-template="{remoteMixPrice}">80 $</b>
             <span class="muted">Paiement par virement Interac. Void te dit où envoyer tes pistes.</span>
           </label>
         </div>
       </fieldset>
       <div class="duration" id="booking-duration">
-        <div><strong>Durée de la session</strong><p class="muted small">De <span data-setting="minimumHours">2</span> à <span data-setting="maximumHours">10</span> heures.</p></div>
+        <div><strong>Durée de la session</strong><p class="muted small" data-template="De {minimumHours} à {maximumHours} heures.">De 2 à 10 heures.</p></div>
         <div class="stepper" role="group" aria-label="Durée de la session">
           <button type="button" data-step="-1" aria-label="Une heure de moins">−</button>
           <output id="booking-hours" aria-live="polite">2 h</output>

@@ -1,15 +1,17 @@
 /* Fonctions communes aux pages du site. */
+import { lang, locale, t } from './i18n.js';
+
 export const INSTAGRAM_URL = 'https://www.instagram.com/mixedbyvoid/';
 export const STUDIO_ADDRESS = '243, boulevard des Laurentides, Laval (Québec) H7G 2T7';
 
 export const statusLabels = {
-  pending: 'En attente',
-  confirmed: 'Confirmée',
-  rejected: 'Refusée',
-  cancelled: 'Annulée',
-  completed: 'Terminée'
+  pending: t('En attente'),
+  confirmed: t('Confirmée'),
+  rejected: t('Refusée'),
+  cancelled: t('Annulée'),
+  completed: t('Terminée')
 };
-export const typeLabels = { studio: 'Session studio', remote_mix: 'Mix à distance' };
+export const typeLabels = { studio: t('Session studio'), remote_mix: t('Mix à distance') };
 
 export function el(tag, properties = {}, ...children) {
   const element = document.createElement(tag);
@@ -32,11 +34,11 @@ export async function api(url, { json, ...options } = {}) {
       ...(json ? { body: JSON.stringify(json) } : {})
     });
   } catch {
-    throw new Error('Connexion impossible. Vérifie ton accès à Internet et réessaie.');
+    throw new Error(t('Connexion impossible. Vérifie ton accès à Internet et réessaie.'));
   }
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const error = new Error(result?.error?.message ?? 'Une erreur est survenue. Réessaie dans un instant.');
+    const error = new Error(result?.error?.message ? t(result.error.message) : t('Une erreur est survenue. Réessaie dans un instant.'));
     error.status = response.status;
     error.code = result?.error?.code;
     throw error;
@@ -58,24 +60,28 @@ export function avatarSource(url) {
 }
 
 export function setNotice(element, message = '', isError = false) {
-  element.textContent = message;
+  element.textContent = t(message);
   element.classList.toggle('is-error', isError);
   element.hidden = !message;
 }
 
 // Les dates du site sont des dates de Laval (AAAA-MM-JJ) : midi UTC évite tout décalage de jour.
 const atNoon = (date) => new Date(`${date}T12:00:00.000Z`);
-const longDate = new Intl.DateTimeFormat('fr-CA', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
-const longDateYear = new Intl.DateTimeFormat('fr-CA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-const monthName = new Intl.DateTimeFormat('fr-CA', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const longDate = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+const longDateYear = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const monthName = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 export const formatDate = (date, withYear = false) => (withYear ? longDateYear : longDate).format(atNoon(date));
 export const formatMonth = (month) => monthName.format(atNoon(`${month}-01`));
 export const formatTime = (time) => {
   const [hours, minutes] = time.split(':');
+  if (lang === 'en') {
+    const hour = Number(hours) % 12 || 12;
+    return `${hour}${minutes === '00' ? '' : `:${minutes}`} ${Number(hours) < 12 ? 'am' : 'pm'}`;
+  }
   return `${Number(hours)} h${minutes === '00' ? '' : ` ${minutes}`}`;
 };
-export const formatPrice = (amount) => `${amount} $`;
+export const formatPrice = (amount) => (lang === 'en' ? `$${amount}` : `${amount} $`);
 
 export function studioNow() {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
@@ -92,8 +98,10 @@ export function sessionEnd({ date, startTime, durationHours }) {
 
 export function describeSession(booking) {
   const end = sessionEnd(booking);
-  const nextDay = end.date === booking.date ? '' : ' le lendemain';
-  return `De ${formatTime(booking.startTime)} à ${formatTime(end.time)}${nextDay} · ${booking.durationHours} h`;
+  const values = { start: formatTime(booking.startTime), end: formatTime(end.time), hours: booking.durationHours };
+  return end.date === booking.date
+    ? t('De {start} à {end} · {hours} h', values)
+    : t('De {start} à {end} le lendemain · {hours} h', values);
 }
 
 export function googleCalendarUrl(booking) {
@@ -101,11 +109,11 @@ export function googleCalendarUrl(booking) {
   const compact = (date, time) => `${date.replaceAll('-', '')}T${time.replace(':', '')}00`;
   return `https://calendar.google.com/calendar/render?${new URLSearchParams({
     action: 'TEMPLATE',
-    text: 'Session studio, Ghost Sound Studio',
+    text: t('Session studio, Ghost Sound Studio'),
     dates: `${compact(booking.date, booking.startTime)}/${compact(end.date, end.time)}`,
     ctz: 'America/Toronto',
     location: STUDIO_ADDRESS,
-    details: booking.status === 'confirmed' ? 'Session confirmée.' : 'Demande en attente de confirmation.'
+    details: booking.status === 'confirmed' ? t('Session confirmée.') : t('Demande en attente de confirmation.')
   })}`;
 }
 
@@ -113,7 +121,7 @@ export function googleCalendarUrl(booking) {
 export function confirmAction({ title, message, confirmLabel, danger = false }) {
   return new Promise((resolve) => {
     const dialog = el('dialog', { className: 'dialog dialog-small', 'aria-label': title });
-    const cancel = el('button', { className: 'btn', type: 'button', textContent: 'Retour' });
+    const cancel = el('button', { className: 'btn', type: 'button', textContent: t('Retour') });
     const accept = el('button', { className: `btn ${danger ? 'btn-danger' : 'btn-primary'}`, type: 'button', textContent: confirmLabel });
     dialog.append(
       el('div', { className: 'dialog-head' }, el('h2', { textContent: title })),
@@ -128,3 +136,5 @@ export function confirmAction({ title, message, confirmLabel, danger = false }) 
     dialog.showModal();
   });
 }
+
+export const icsUrl = (booking) => `/api/bookings/${encodeURIComponent(booking.id)}/ics${lang === 'en' ? '?lang=en' : ''}`;

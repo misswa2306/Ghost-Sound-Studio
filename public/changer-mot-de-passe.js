@@ -1,8 +1,10 @@
+import { t } from './i18n.js';
+
 const form = document.querySelector('#password-form');
 const notice = document.querySelector('#password-notice');
 
 function showNotice(message, isError = false) {
-  notice.textContent = message;
+  notice.textContent = t(message);
   notice.classList.toggle('is-error', isError);
   notice.hidden = !message;
 }

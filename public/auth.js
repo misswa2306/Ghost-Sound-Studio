@@ -1,4 +1,5 @@
 import { prepareAvatarFile } from './avatar-image.js';
+import { t } from './i18n.js';
 
 const $ = (selector) => document.querySelector(selector);
 const params = new URLSearchParams(window.location.search);
@@ -85,7 +86,7 @@ function getAuthenticatedUser(result) {
 }
 
 function setNotice(message = '', isError = false) {
-  elements.notice.textContent = message;
+  elements.notice.textContent = t(message);
   elements.notice.hidden = !message;
   elements.notice.classList.toggle('is-error', isError);
 }
@@ -96,7 +97,7 @@ function setBusy(button, busy, label) {
     button.dataset.originalText = button.firstChild.textContent;
     button.disabled = true;
     button.setAttribute('aria-busy', 'true');
-    button.firstChild.textContent = label;
+    button.firstChild.textContent = t(label);
     return;
   }
   button.disabled = false;
@@ -120,9 +121,9 @@ function showAccountForm(form, title, subtitle) {
   elements.createLink.hidden = form !== elements.login;
   elements.forgotLink.hidden = form !== elements.login;
   elements.loginLink.hidden = form === elements.login;
-  elements.loginLink.textContent = form === elements.register ? 'J’ai déjà un compte' : 'Retour à la connexion';
-  elements.title.textContent = title;
-  elements.subtitle.textContent = subtitle;
+  elements.loginLink.textContent = t(form === elements.register ? 'J’ai déjà un compte' : 'Retour à la connexion');
+  elements.title.textContent = t(title);
+  elements.subtitle.textContent = t(subtitle);
   setNotice();
 }
 
@@ -145,8 +146,8 @@ function setRegisterStep(step) {
 function showProfileStep() {
   hideAllScreens();
   elements.profile.hidden = false;
-  elements.title.textContent = 'Ton profil';
-  elements.subtitle.textContent = 'Void utilise ces informations pour préparer ta session.';
+  elements.title.textContent = t('Ton profil');
+  elements.subtitle.textContent = t('Void utilise ces informations pour préparer ta session.');
   setNotice();
 }
 
@@ -164,7 +165,7 @@ document.querySelectorAll('.password-toggle').forEach((toggle) => {
     const visible = password.type === 'password';
     password.type = visible ? 'text' : 'password';
     toggle.setAttribute('aria-pressed', String(visible));
-    toggle.setAttribute('aria-label', `${visible ? 'Masquer' : 'Afficher'} le mot de passe`);
+    toggle.setAttribute('aria-label', t(visible ? 'Masquer le mot de passe' : 'Afficher le mot de passe'));
     toggle.querySelector('svg').innerHTML = visible
       ? '<path d="m3 3 18 18"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a14.6 14.6 0 0 1-3.1 3.8"/><path d="M6.6 6.6C3.6 8.5 2 12 2 12s3.6 7 10 7c1 0 2-.2 2.9-.5"/>'
       : '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>';
@@ -177,9 +178,9 @@ function validateRegistrationPasswords() {
   const mismatch = confirmation !== password;
   const shouldShowError = mismatch && (confirmation.length > 0 || registrationSubmitAttempted);
 
-  elements.passwordMatchError.textContent = confirmation
+  elements.passwordMatchError.textContent = t(confirmation
     ? 'Les mots de passe ne correspondent pas.'
-    : 'Confirme ton mot de passe.';
+    : 'Confirme ton mot de passe.');
   elements.passwordMatchError.hidden = !shouldShowError;
   elements.registerConfirmPassword.setAttribute('aria-invalid', String(shouldShowError));
   return !mismatch;
@@ -411,7 +412,7 @@ async function initialize() {
 
   if (requestedMode === 'profile') {
     hideAllScreens();
-    elements.subtitle.textContent = 'Vérification de ta session…';
+    elements.subtitle.textContent = t('Vérification de ta session…');
     try {
       const result = await api('/api/auth/me');
       const user = getAuthenticatedUser(result);

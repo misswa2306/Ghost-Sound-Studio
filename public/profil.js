@@ -1,4 +1,5 @@
 import { prepareAvatarFile } from './avatar-image.js';
+import { t } from './i18n.js';
 
 const form = document.querySelector('#profile-form');
 const passwordSection = document.querySelector('#password-section');
@@ -15,7 +16,7 @@ let noticeTimeout;
 
 function showNotice(text, isError = false) {
   clearTimeout(noticeTimeout);
-  notice.textContent = text;
+  notice.textContent = t(text);
   notice.classList.toggle('is-error', isError);
   notice.hidden = !text;
   if (text && !isError) {
@@ -26,7 +27,7 @@ function showNotice(text, isError = false) {
 }
 
 function setAvatarDialogStatus(text, isError = false) {
-  avatarDialogStatus.textContent = text;
+  avatarDialogStatus.textContent = t(text);
   avatarDialogStatus.classList.toggle('is-error', isError);
   avatarDialogStatus.hidden = !text;
 }
@@ -148,7 +149,7 @@ async function loadProfile() {
       return;
     }
 
-    document.querySelector('#profile-email').textContent = `Connecté avec ${user.email}`;
+    document.querySelector('#profile-email').textContent = t('Connecté avec {email}', { email: user.email });
     form.elements.displayName.value = user.displayName ?? '';
     form.elements.artistName.value = user.artistName ?? '';
     form.elements.phone.value = user.phone ?? '';
