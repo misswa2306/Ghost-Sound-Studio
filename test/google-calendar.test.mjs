@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import { createPrivateKey, generateKeyPairSync } from 'node:crypto';
 import { test } from 'node:test';
-import { createGoogleCalendarService, GoogleCalendarService } from '../src/google-calendar.mjs';
+import { createGoogleCalendarService, GoogleCalendarService, googleProblem, normalizePrivateKey } from '../src/google-calendar.mjs';
 import { formatDateTimeInStudioZone, zonedDateTimeToUtc } from '../src/time-zone.mjs';
 
 function createCalendar(events = []) {
@@ -145,12 +146,55 @@ test('normalizes escaped private-key newlines when creating the service account 
     googleCalendarEnabled: true,
     GOOGLE_CALENDAR_ID: 'studio@example.com',
     GOOGLE_SERVICE_ACCOUNT_EMAIL: 'service-account@example.iam.gserviceaccount.com',
-    GOOGLE_PRIVATE_KEY: 'first\\nsecond\\n'
+    GOOGLE_PRIVATE_KEY: '"-----BEGIN PRIVATE KEY-----\\nfirst\\n-----END PRIVATE KEY-----\\n",'
   }, googleClient);
 
   assert.equal(service.enabled, true);
-  assert.equal(authArguments[0], 'service-account@example.iam.gserviceaccount.com');
-  assert.equal(authArguments[2], 'first\nsecond\n');
-  assert.deepEqual(authArguments[3], ['https://www.googleapis.com/auth/calendar']);
+  assert.deepEqual(authArguments, [{
+    email: 'service-account@example.iam.gserviceaccount.com',
+    key: '-----BEGIN PRIVATE KEY-----\nfirst\n-----END PRIVATE KEY-----\n',
+    scopes: ['https://www.googleapis.com/auth/calendar']
+  }]);
 });
 
+
+test('the real Google client receives the service account email and key', () => {
+  // Le faux client des autres tests accepterait n'importe quels arguments.
+  const key = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs8', format: 'pem' });
+  const service = createGoogleCalendarService({
+    googleCalendarEnabled: true,
+    GOOGLE_CALENDAR_ID: 'studio@example.com',
+    GOOGLE_SERVICE_ACCOUNT_EMAIL: 'service-account@example.iam.gserviceaccount.com',
+    GOOGLE_PRIVATE_KEY: key
+  });
+  const { auth } = service.calendar.context._options;
+  assert.equal(auth.email, 'service-account@example.iam.gserviceaccount.com');
+  assert.equal(auth.key, key);
+});
+
+test('private keys pasted in common wrong formats still work', () => {
+  const key = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs8', format: 'pem' });
+  const escaped = JSON.stringify(key);
+  const pasted = [
+    key, key.trim(), escaped, `${escaped},`, `"private_key": ${escaped},`, escaped.slice(1, -1),
+    key.replaceAll('\n', ' '), key.replaceAll('\n', '\r\n'), JSON.stringify({ private_key: key, client_email: 'a@b.c' })
+  ];
+  for (const value of pasted) {
+    assert.equal(normalizePrivateKey(value), key);
+    assert.doesNotThrow(() => createPrivateKey(normalizePrivateKey(value)));
+  }
+});
+
+test('Google failures are explained by cause', async () => {
+  const failure = (status, data, message = 'x') => Object.assign(new Error(message), { status, response: { status, data } });
+  assert.equal(googleProblem(failure(400, { error: 'invalid_grant', error_description: 'Invalid grant: account not found' })), 'account');
+  assert.equal(googleProblem(failure(400, { error: 'invalid_grant', error_description: 'Invalid JWT Signature.' })), 'key');
+  assert.equal(googleProblem(Object.assign(new Error('error:1E08010C:DECODER routines::unsupported'), { code: 'ERR_OSSL_UNSUPPORTED' })), 'key_format');
+  assert.equal(googleProblem(failure(403, { error: { errors: [{ reason: 'accessNotConfigured' }] } })), 'api');
+  assert.equal(googleProblem(failure(404, {})), 'not_found');
+  assert.equal(googleProblem(failure(403, { error: { errors: [{ reason: 'requiredAccessLevel' }] } }, 'You need to have writer access to this calendar.')), 'read_only');
+  assert.equal(googleProblem(failure(503, {})), 'error');
+  const service = (accessRole) => new GoogleCalendarService({ calendarId: 'c', calendar: { events: { list: async () => ({ data: { accessRole } }) } } });
+  assert.equal(await service('writer').check(), 'connected');
+  assert.equal(await service('reader').check(), 'read_only');
+});

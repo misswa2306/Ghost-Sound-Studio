@@ -3,6 +3,7 @@ import { studioSettings } from './studio-settings.mjs';
 import { addCalendarDays, STUDIO_TIME_ZONE, zonedDateTimeToUtc } from './time-zone.mjs';
 
 const GOOGLE_CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar';
+const GOOGLE_TIMEOUT_MS = 8000;
 const SEARCH_MARGIN_MS = 12 * 60 * 60 * 1000;
 
 function eventBoundary(value) {
@@ -19,6 +20,33 @@ function eventBoundary(value) {
 
 function googleStatus(error) {
   return error?.code ?? error?.status ?? error?.response?.status;
+}
+
+/**
+ * Remet une clé privée collée à la main au format PEM : fichier JSON entier, guillemets,
+ * virgule finale, « \\n » écrits en toutes lettres ou retours à la ligne perdus.
+ */
+export function normalizePrivateKey(value) {
+  const text = value.replace(/\\r/g, '').replace(/\\n/g, '\n');
+  const pem = /-----BEGIN ([A-Z ]*PRIVATE KEY)-----([\s\S]*?)-----END \1-----/.exec(text);
+  if (!pem) return text.trim().replace(/^["']|["'],?$/g, '');
+  const body = pem[2].replace(/[^A-Za-z0-9+/=]/g, '').match(/.{1,64}/g) ?? [];
+  return [`-----BEGIN ${pem[1]}-----`, ...body, `-----END ${pem[1]}-----`, ''].join('\n');
+}
+
+const withoutQuotes = (value) => value.trim().replace(/^["']+|["',\s]+$/g, '');
+
+/** Donne la cause d'un échec de Google, sans rien reprendre du message (il peut contenir des détails privés). */
+export function googleProblem(error) {
+  const status = Number(googleStatus(error));
+  const details = JSON.stringify([error?.message, error?.response?.data ?? '']);
+  if (/account not found|invalid issuer/i.test(details)) return 'account';
+  if (/invalid_grant|invalid_client|invalid jwt/i.test(details)) return 'key';
+  if (/DECODER|PEM|asymmetric key|No key/i.test(details) || /^ERR_(?:OSSL|CRYPTO)/.test(error?.code ?? '')) return 'key_format';
+  if (/accessNotConfigured|SERVICE_DISABLED|has not been used in project/i.test(details)) return 'api';
+  if (status === 404) return 'not_found';
+  if (status === 403 && /writer access|insufficient|forbidden/i.test(details)) return 'read_only';
+  return 'error';
 }
 
 function eventIdForBooking(bookingId) {
@@ -78,9 +106,14 @@ export class GoogleCalendarService {
       .filter((event) => event.start < dayEnd && event.end > dayStart);
   }
 
-  /** Vérifie que l'agenda répond et que le compte de service y a accès. */
+  /** Vérifie l'accès à l'agenda. Renvoie 'connected' ou la cause du problème. */
   async check() {
-    await this.calendar.events.list({ calendarId: this.calendarId, maxResults: 1 });
+    try {
+      const { data } = await this.calendar.events.list({ calendarId: this.calendarId, maxResults: 1 });
+      return !data.accessRole || ['owner', 'writer'].includes(data.accessRole) ? 'connected' : 'read_only';
+    } catch (error) {
+      return googleProblem(error);
+    }
   }
 
   async createStudioEvent(booking, client) {
@@ -140,14 +173,13 @@ export class GoogleCalendarService {
 
 export function createGoogleCalendarService(config, googleClient = google) {
   if (!config.googleCalendarEnabled) return null;
-  const auth = new googleClient.auth.JWT(
-    config.GOOGLE_SERVICE_ACCOUNT_EMAIL,
-    undefined,
-    config.GOOGLE_PRIVATE_KEY.replace(/^"|"$/g, '').replace(/\\n/g, '\n'),
-    [GOOGLE_CALENDAR_SCOPE]
-  );
+  const auth = new googleClient.auth.JWT({
+    email: withoutQuotes(config.GOOGLE_SERVICE_ACCOUNT_EMAIL),
+    key: normalizePrivateKey(config.GOOGLE_PRIVATE_KEY),
+    scopes: [GOOGLE_CALENDAR_SCOPE]
+  });
   return new GoogleCalendarService({
-    calendarId: config.GOOGLE_CALENDAR_ID,
-    calendar: googleClient.calendar({ version: 'v3', auth })
+    calendarId: withoutQuotes(config.GOOGLE_CALENDAR_ID),
+    calendar: googleClient.calendar({ version: 'v3', auth, timeout: GOOGLE_TIMEOUT_MS })
   });
 }

@@ -65,8 +65,12 @@ async function changeStatus(booking, action, buttons) {
   if (!accepted) return;
   for (const button of buttons) button.disabled = true;
   try {
-    await api(`/api/admin/bookings/${encodeURIComponent(booking.id)}/status`, { method: 'PATCH', json: { status: action.status } });
-    if (await load()) setNotice(notice, 'La réservation est à jour.');
+    const { booking: updated } = await api(`/api/admin/bookings/${encodeURIComponent(booking.id)}/status`, { method: 'PATCH', json: { status: action.status } });
+    if (await load()) {
+      if (!updated?.googleFailed) setNotice(notice, 'La réservation est à jour.');
+      else if (action.status === 'cancelled') setNotice(notice, 'La réservation est annulée, mais elle est encore dans Google Agenda. Supprime-la dans Google.', true);
+      else setNotice(notice, 'La réservation est confirmée, mais Google Agenda ne l’a pas reçue. Regarde « Ton agenda » plus bas.', true);
+    }
   } catch (error) {
     setNotice(notice, error.message, true);
     for (const button of buttons) button.disabled = false;
@@ -148,21 +152,28 @@ const googleStates = {
   connected: ['status-confirmed', t('Google Agenda est connecté'), t('Une session confirmée s’ajoute tout de suite à ton agenda, et ce que tu y bloques n’est plus réservable. Pour annuler une session, passe par cette page.')],
   off: ['', t('Google Agenda n’est pas connecté'), t('L’abonnement ci-dessus fonctionne quand même. La connexion directe permet aussi de bloquer des heures depuis Google. Les étapes sont dans le fichier README.')],
   incomplete: ['status-pending', t('Google Agenda : réglage incomplet'), t('Il manque une des trois variables GOOGLE dans Vercel.')],
-  error: ['status-pending', t('Google Agenda ne répond pas'), t('Vérifie que l’agenda est partagé avec le compte de service et que la clé est bonne. Tant que ça dure, les heures libres ne s’affichent pas.')]
+  key_format: ['status-pending', t('La clé Google est mal copiée'), t('Dans Vercel, remplace GOOGLE_PRIVATE_KEY par toute la valeur de « private_key » du fichier JSON, de BEGIN PRIVATE KEY à END PRIVATE KEY, puis redéploie.')],
+  key: ['status-pending', t('Google refuse la clé'), t('La clé a peut-être été supprimée, ou elle vient d’un autre compte de service. Crée une nouvelle clé JSON, remplace GOOGLE_PRIVATE_KEY dans Vercel, puis redéploie.')],
+  account: ['status-pending', t('Google ne trouve pas le compte de service'), t('Dans Vercel, GOOGLE_SERVICE_ACCOUNT_EMAIL doit être l’adresse « client_email » du fichier JSON. Elle finit par gserviceaccount.com. Corrige-la, puis redéploie.')],
+  api: ['status-pending', t('Google Calendar API n’est pas activée'), t('Dans Google Cloud, ouvre le projet du compte de service et active « Google Calendar API ». Attends quelques minutes, puis recharge cette page.')],
+  not_found: ['status-pending', t('Agenda introuvable ou non partagé'), t('Partage l’agenda du studio avec l’adresse du compte de service. Vérifie aussi que GOOGLE_CALENDAR_ID est bien l’identifiant de cet agenda.')],
+  read_only: ['status-pending', t('Il manque le droit de modification'), t('Dans les réglages de partage de l’agenda Google, donne au compte de service le droit d’apporter des modifications aux événements.')],
+  error: ['status-pending', t('Google Agenda ne répond pas'), t('Recharge cette page dans quelques minutes. Si ça continue, vérifie les trois variables GOOGLE dans Vercel.')]
 };
 let feedUrl = '';
 
 async function loadAgenda() {
   try {
     const { google, feedPath } = await api('/api/admin/calendar');
-    const [className, title, help] = googleStates[google];
+    const [className, title, help] = googleStates[google] ?? googleStates.error;
     feedUrl = new URL(feedPath, window.location.origin).href;
     const webcal = feedUrl.replace(/^https?:/, 'webcal:');
     $('#feed-apple').href = webcal;
     $('#feed-google').href = `https://calendar.google.com/calendar/render?${new URLSearchParams({ cid: webcal })}`;
     $('#google-status').className = `status ${className}`;
     $('#google-status').textContent = title;
-    $('#google-help').textContent = help;
+    const isBroken = !['connected', 'off'].includes(google);
+    $('#google-help').textContent = isBroken ? `${help} ${t('En attendant, tes clients peuvent quand même réserver.')}` : help;
     $('#google-sync').hidden = google !== 'connected';
   } catch (error) {
     setNotice(agendaNotice, error.message, true);

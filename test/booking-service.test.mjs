@@ -481,7 +481,7 @@ test('admin confirmation ignores the deterministic event from an interrupted pri
   }
 });
 
-test('failed Google event creation leaves a studio booking pending', async () => {
+test('failed Google event creation confirms the booking and reports the failure', async () => {
   const calendar = {
     enabled: true,
     async listBusyIntervals() {
@@ -501,15 +501,11 @@ test('failed Google event creation leaves a studio booking pending', async () =>
       notes: ''
     });
 
-    await assert.rejects(
-      () => fixture.service.updateBookingStatus(booking.id, fixture.userIds[1], { status: 'confirmed' }),
-      /Google Calendar indisponible/
-    );
-    assert.equal((await fixture.service.listUserBookings(fixture.userIds[0]))[0].status, 'pending');
-    assert.deepEqual(
-      await fixture.database.all('SELECT * FROM booking_status_logs WHERE booking_id = ?', booking.id),
-      []
-    );
+    const updated = await fixture.service.updateBookingStatus(booking.id, fixture.userIds[1], { status: 'confirmed' });
+    assert.equal(updated.googleFailed, true);
+    const saved = await fixture.database.get('SELECT status, google_event_id FROM bookings WHERE id = ?', booking.id);
+    assert.equal(saved.status, 'confirmed');
+    assert.equal(saved.google_event_id, null);
   } finally {
     await fixture.cleanup();
   }

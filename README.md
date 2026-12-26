@@ -52,6 +52,8 @@ Les variables sont décrites dans `.env.example`.
 4. Dans Vercel, ajoute `GOOGLE_CALENDAR_ID` (l'identifiant de l'agenda), `GOOGLE_SERVICE_ACCOUNT_EMAIL` (`client_email` dans le fichier JSON) et `GOOGLE_PRIVATE_KEY` (`private_key`), puis redéploie.
 5. Dans Administration, vérifie que « Google Agenda est connecté » s'affiche, puis appuie sur « Synchroniser maintenant » pour ajouter les sessions déjà confirmées.
 
+Si la connexion à Google échoue, les clients peuvent quand même réserver, et « Ton agenda » indique quoi corriger.
+
 Annule toujours une session depuis le site : la supprimer dans Google ne prévient pas le client.
 
 Le dossier `data/` contient les comptes et les réservations de ton ordinateur. Il n'est jamais envoyé sur GitHub.

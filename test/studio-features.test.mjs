@@ -222,3 +222,28 @@ test('a request whose date has passed can be declined but not confirmed', async 
   await assert.rejects(() => bookings.updateBookingStatus(booking.id, user.id, { status: 'confirmed' }), /est passée/);
   assert.equal((await bookings.updateBookingStatus(booking.id, user.id, { status: 'rejected' })).status, 'rejected');
 });
+
+test('a Google failure never blocks bookings or studio replies', async (context) => {
+  const fail = async () => { throw new Error('secret-detail'); };
+  const googleCalendar = {
+    enabled: true, getStudioEventId: (id) => `gss${id}`, listBusyIntervals: fail, createStudioEvent: fail, deleteEvent: fail
+  };
+  const logs = context.mock.method(console, 'error', () => {});
+  const { bookings, user } = await createFixture(context, { googleCalendar });
+  const month = await bookings.getMonthCalendar({ month: '2099-06', durationHours: 2 });
+  assert.ok(month.days.every((day) => day.status === 'open'));
+  const booking = await bookings.createStudioBooking(user.id, { date: '2099-06-01', startTime: '10:00', durationHours: 2 });
+  await assert.rejects(
+    () => bookings.createStudioBooking(user.id, { date: '2099-06-01', startTime: '11:00', durationHours: 2 }),
+    /chevauche déjà/
+  );
+  const confirmed = await bookings.updateBookingStatus(booking.id, user.id, { status: 'confirmed' });
+  assert.equal(confirmed.status, 'confirmed');
+  assert.equal(confirmed.googleFailed, true);
+  await assert.rejects(() => bookings.syncGoogleCalendar(), /refusé la synchronisation/);
+  const cancelled = await bookings.updateBookingStatus(booking.id, user.id, { status: 'cancelled' });
+  assert.equal(cancelled.status, 'cancelled');
+  assert.equal(cancelled.googleFailed, true);
+  assert.ok(logs.mock.calls.length > 0);
+  assert.ok(!JSON.stringify(logs.mock.calls.map((call) => call.arguments)).includes('secret-detail'));
+});

@@ -1,3 +1,4 @@
+import { googleProblem } from './google-calendar.mjs';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { HttpError } from './errors.mjs';
@@ -263,6 +264,11 @@ function createIcs(booking, lang) {
   })]);
 }
 
+// Seule la cause est écrite dans les journaux : l'erreur de Google contient la demande signée.
+function reportGoogleFailure(step, error) {
+  console.error(`Google Agenda, échec (${step}) :`, googleProblem(error));
+}
+
 const MAX_PENDING_REQUESTS = 5;
 
 export class BookingService {
@@ -270,6 +276,20 @@ export class BookingService {
     this.mailer = mailer;
     this.database = database;
     this.googleCalendar = googleCalendar;
+  }
+
+  /**
+   * Heures occupées dans Google. Si Google échoue, les clients peuvent quand même faire une demande
+   * à partir des réservations du site : le studio la confirme de toute façon.
+   */
+  async getGoogleIntervals(firstDate, lastDate) {
+    if (!this.googleCalendar?.enabled) return [];
+    try {
+      return await this.googleCalendar.listBusyIntervals(firstDate, lastDate);
+    } catch (error) {
+      reportGoogleFailure('lecture', error);
+      return [];
+    }
   }
 
   async getBusyIntervals(date, database = this.database, excludeBookingId = '', excludeGoogleEventId = '') {
@@ -288,17 +308,15 @@ export class BookingService {
       source: 'site'
     }));
 
-    if (this.googleCalendar?.enabled) {
-      const calendarIntervals = await this.googleCalendar.listBusyIntervals(date, addCalendarDays(date, 1));
-      intervals.push(...calendarIntervals
-        .filter((interval) => interval.eventId !== excludeGoogleEventId)
-        .map((interval) => ({
-          start: interval.start,
-          end: interval.end,
-          eventId: interval.eventId,
-          source: 'google'
-        })));
-    }
+    const calendarIntervals = await this.getGoogleIntervals(date, addCalendarDays(date, 1));
+    intervals.push(...calendarIntervals
+      .filter((interval) => interval.eventId !== excludeGoogleEventId)
+      .map((interval) => ({
+        start: interval.start,
+        end: interval.end,
+        eventId: interval.eventId,
+        source: 'google'
+      })));
     return mergeBusyIntervals(intervals);
   }
 
@@ -349,9 +367,7 @@ export class BookingService {
       WHERE type = 'studio' AND date >= ? AND date <= ? AND status IN ('pending', 'confirmed')
     `, firstDate, lastDate);
     const busy = rows.map((row) => localInterval(row.date, row.start_time, row.duration_hours));
-    if (this.googleCalendar?.enabled) {
-      busy.push(...await this.googleCalendar.listBusyIntervals(firstDate, lastDate));
-    }
+    busy.push(...await this.getGoogleIntervals(firstDate, lastDate));
 
     const days = dates.map((date) => {
       if (date < today) return { date, status: 'past', slots: [] };
@@ -543,6 +559,7 @@ export class BookingService {
     const { status } = statusUpdateSchema.parse(input);
     let createdEventId = '';
     let deletedEventBooking = null;
+    let googleFailed = false;
     try {
       const result = await this.database.transaction(async (transaction) => {
         const lockClause = transaction.dialect === 'postgres' ? ' FOR UPDATE' : '';
@@ -593,8 +610,14 @@ export class BookingService {
           if (overlapsCalendarEvent) {
             throw new HttpError(409, 'booking_slot_taken', 'Le créneau est maintenant occupé dans Google Calendar.');
           }
-          createdEventId = await this.googleCalendar.createStudioEvent(booking, client);
-          googleEventId = createdEventId;
+          // Une panne de Google n'empêche pas de répondre au client : la synchronisation l'ajoutera plus tard.
+          try {
+            createdEventId = await this.googleCalendar.createStudioEvent(booking, client);
+            googleEventId = createdEventId;
+          } catch (error) {
+            reportGoogleFailure('ajout', error);
+            googleFailed = true;
+          }
         }
         if (
           status === 'cancelled'
@@ -605,9 +628,14 @@ export class BookingService {
           googleEventId ??= this.googleCalendar.getStudioEventId?.(booking.id) ?? '';
         }
         if (status === 'cancelled' && googleEventId && this.googleCalendar?.enabled) {
-          deletedEventBooking = { booking, client };
-          await this.googleCalendar.deleteEvent(googleEventId);
-          googleEventId = null;
+          try {
+            await this.googleCalendar.deleteEvent(googleEventId);
+            deletedEventBooking = { booking, client };
+            googleEventId = null;
+          } catch (error) {
+            reportGoogleFailure('suppression', error);
+            googleFailed = true;
+          }
         }
 
         const changedAt = Date.now();
@@ -629,20 +657,20 @@ export class BookingService {
       if (this.mailer?.enabled) {
         await this.mailer.bookingStatusChanged(publicBooking(result.booking), result.client);
       }
-      return { ...publicBooking(result.booking), oldStatus: result.oldStatus };
+      return { ...publicBooking(result.booking), oldStatus: result.oldStatus, ...(googleFailed ? { googleFailed } : {}) };
     } catch (error) {
       if (createdEventId) {
         try {
           await this.googleCalendar.deleteEvent(createdEventId);
         } catch (cleanupError) {
-          console.error('Impossible de supprimer l’événement Google Calendar après l’échec de la transaction :', cleanupError);
+          console.error('Impossible de supprimer l’événement Google Calendar après l’échec de la transaction :', googleProblem(cleanupError));
         }
       }
       if (deletedEventBooking) {
         try {
           await this.googleCalendar.createStudioEvent(deletedEventBooking.booking, deletedEventBooking.client);
         } catch (restoreError) {
-          console.error('Impossible de restaurer l’événement Google Calendar après l’échec de la transaction :', restoreError);
+          console.error('Impossible de restaurer l’événement Google Calendar après l’échec de la transaction :', googleProblem(restoreError));
         }
       }
       throw error;
@@ -662,6 +690,15 @@ export class BookingService {
       ORDER BY bookings.date
     `, localDateString());
     if (!rows.length) return { added: 0, total: 0 };
+    try {
+      return await this.addMissingGoogleEvents(rows);
+    } catch (error) {
+      reportGoogleFailure('synchronisation', error);
+      throw new HttpError(502, 'calendar_failed', 'Google Agenda a refusé la synchronisation. Recharge la page pour voir la cause.');
+    }
+  }
+
+  async addMissingGoogleEvents(rows) {
     const events = await this.googleCalendar.listBusyIntervals(rows[0].date, addCalendarDays(rows.at(-1).date, 1));
     const known = new Set(events.map(({ eventId }) => eventId));
     const missing = rows.filter((row) => !known.has(this.googleCalendar.getStudioEventId(row.id)));
@@ -676,13 +713,7 @@ export class BookingService {
 
   async getGoogleCalendarState() {
     if (!this.googleCalendar?.enabled) return 'off';
-    try {
-      await this.googleCalendar.check();
-      return 'connected';
-    } catch (error) {
-      console.error('Google Agenda ne répond pas :', error.message);
-      return 'error';
-    }
+    return this.googleCalendar.check();
   }
 
   /** Abonnement .ics du studio : demandes en attente et sessions confirmées. */
