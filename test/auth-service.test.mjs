@@ -165,6 +165,42 @@ test('updates only the saved avatar when a predefined avatar is chosen', async (
   }
 });
 
+test('changes password only after verifying the current password', async () => {
+  const fixture = await createAuthFixture();
+  try {
+    const passwordHash = await argon2.hash('current-password', { type: argon2.argon2id });
+    await fixture.database.run(`
+      INSERT INTO users (id, email, password_hash, email_verified, created_at)
+      VALUES ('artist-password', 'password@example.com', ?, 1, ?)
+    `, passwordHash, Date.now());
+
+    await assert.rejects(
+      () => fixture.service.changePassword('artist-password', {
+        currentPassword: 'wrong-password',
+        newPassword: 'new-secure-password',
+        confirmNewPassword: 'new-secure-password'
+      }, '127.0.0.1'),
+      { code: 'invalid_current_password' }
+    );
+    await fixture.service.changePassword('artist-password', {
+      currentPassword: 'current-password',
+      newPassword: 'new-secure-password',
+      confirmNewPassword: 'new-secure-password'
+    }, '127.0.0.1');
+
+    await assert.rejects(
+      () => fixture.service.login({ email: 'password@example.com', password: 'current-password' }, '127.0.0.2'),
+      { code: 'invalid_credentials' }
+    );
+    assert.equal(
+      (await fixture.service.login({ email: 'password@example.com', password: 'new-secure-password' }, '127.0.0.2')).user.id,
+      'artist-password'
+    );
+  } finally {
+    await fixture.cleanup();
+  }
+});
+
 test('stores compressed avatar data in the profile without writing local files', async () => {
   const uploadsRoot = await mkdtemp(path.join(os.tmpdir(), 'gss-profile-upload-test-'));
   const nativeDatabase = new Database(':memory:');

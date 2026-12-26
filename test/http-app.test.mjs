@@ -28,6 +28,7 @@ test('admin routes and page return 401 to guests and 403 to regular users', asyn
         ok: true,
         user: { ...usersByToken.get('client-session'), avatarUrl: '/avatars/wave.svg' }
       }),
+      changePassword: async () => ({ ok: true }),
       login: async () => ({
         ok: true,
         sessionToken: 'login-session',
@@ -102,6 +103,30 @@ test('admin routes and page return 401 to guests and 403 to regular users', asyn
   });
   assert.equal(avatarUpdate.status, 200);
   assert.equal((await avatarUpdate.json()).user.avatarUrl, '/avatars/wave.svg');
+  const guestPasswordChange = await fetch(`${baseUrl}/api/profile/password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      currentPassword: 'old-password',
+      newPassword: 'new-password',
+      confirmNewPassword: 'new-password'
+    })
+  });
+  assert.equal(guestPasswordChange.status, 401);
+  const passwordChange = await fetch(`${baseUrl}/api/profile/password`, {
+    method: 'POST',
+    headers: {
+      Cookie: 'gss_session=client-session',
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      currentPassword: 'old-password',
+      newPassword: 'new-password',
+      confirmNewPassword: 'new-password'
+    })
+  });
+  assert.equal(passwordChange.status, 200);
+  assert.deepEqual(await passwordChange.json(), { ok: true });
   for (const route of ['/api/auth/verify-otp', '/api/auth/resend-otp']) {
     const response = await fetch(`${baseUrl}${route}`, { method: 'POST' });
     assert.equal(response.status, 404);

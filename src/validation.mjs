@@ -20,6 +20,18 @@ export const loginSchema = z.object({
   password: z.string().min(1).max(128)
 }).strict();
 
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(128),
+  newPassword: passwordSchema,
+  confirmNewPassword: z.string().min(1).max(128)
+}).strict().refine(
+  ({ newPassword, confirmNewPassword }) => newPassword === confirmNewPassword,
+  {
+    path: ['confirmNewPassword'],
+    message: 'Les nouveaux mots de passe ne correspondent pas.'
+  }
+);
+
 const preferenceSchema = z.preprocess((value) => {
   if (typeof value !== 'string') return value ?? [];
   try {

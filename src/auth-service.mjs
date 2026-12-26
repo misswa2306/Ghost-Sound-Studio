@@ -6,6 +6,7 @@ import { enforceRateLimit } from './rate-limit.mjs';
 import { createId, hashSessionToken } from './security.mjs';
 import {
   avatarChoiceSchema,
+  changePasswordSchema,
   loginSchema,
   profileSchema,
   registerSchema
@@ -164,6 +165,28 @@ export class AuthService {
       ok: true,
       user: publicUser(await this.database.get('SELECT * FROM users WHERE id = ?', userId), this.adminEmails)
     };
+  }
+
+  async changePassword(userId, input, ipAddress) {
+    const { currentPassword, newPassword } = changePasswordSchema.parse(input);
+    await enforceRateLimit(
+      this.database,
+      this.secret,
+      'change-password',
+      `${ipAddress}:${userId}`,
+      5,
+      15 * 60 * 1000
+    );
+
+    const user = await this.database.get('SELECT password_hash FROM users WHERE id = ?', userId);
+    if (!user) throw new HttpError(401, 'unauthenticated', 'Connecte-toi pour continuer.');
+    if (!(await argon2.verify(user.password_hash, currentPassword))) {
+      throw new HttpError(400, 'invalid_current_password', 'Le mot de passe actuel est incorrect.');
+    }
+
+    const passwordHash = await argon2.hash(newPassword, { type: argon2.argon2id });
+    await this.database.run('UPDATE users SET password_hash = ? WHERE id = ?', passwordHash, userId);
+    return { ok: true };
   }
 
 }
