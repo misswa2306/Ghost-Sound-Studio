@@ -87,6 +87,28 @@
           <p>Quelques infos pour préparer tes sessions au studio.</p>
         </div>
         <form id="profile-form" class="auth-form" novalidate>
+            <fieldset class="avatar-fieldset">
+              <legend>Choisis ton avatar</legend>
+              <div class="avatar-picker">
+                <div class="avatar-preview-ring">
+                  <img id="avatar-preview" src="/avatars/orbit.svg" alt="Aperçu de l’avatar sélectionné">
+                </div>
+                <div class="avatar-picker-controls">
+                  <span class="avatar-picker-title">Choisir ton avatar</span>
+                  <input class="avatar-file-input" id="avatar-file" name="avatar" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Importer une photo depuis ton appareil">
+                  <label class="avatar-upload" id="avatar-upload-label" for="avatar-file">Importer une photo</label>
+                  <span class="avatar-help">PNG, JPG ou WEBP · 5 Mo max.</span>
+                </div>
+              </div>
+              <div class="avatar-options" role="group" aria-label="Avatars prédéfinis">
+                <label class="avatar-option" title="Orbit"><input type="radio" name="avatarChoice" value="orbit" aria-label="Orbit" checked><img src="/avatars/orbit.svg" alt=""></label>
+                <label class="avatar-option" title="Wave"><input type="radio" name="avatarChoice" value="wave" aria-label="Wave"><img src="/avatars/wave.svg" alt=""></label>
+                <label class="avatar-option" title="Star"><input type="radio" name="avatarChoice" value="star" aria-label="Star"><img src="/avatars/star.svg" alt=""></label>
+                <label class="avatar-option" title="Mic"><input type="radio" name="avatarChoice" value="mic" aria-label="Mic"><img src="/avatars/mic.svg" alt=""></label>
+                <label class="avatar-option" title="Spark"><input type="radio" name="avatarChoice" value="spark" aria-label="Spark"><img src="/avatars/spark.svg" alt=""></label>
+              </div>
+            </fieldset>
+
           <div class="field-pair">
             <div>
               <label for="display-name">Ton nom ou pseudo</label>
@@ -101,25 +123,6 @@
             <label for="phone">Téléphone <span class="field-hint">Optionnel</span></label>
             <input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="40">
           </div>
-
-          <fieldset class="avatar-fieldset">
-            <legend>Choisis ton avatar</legend>
-            <div class="avatar-picker">
-              <label class="avatar-upload" id="avatar-upload-label" for="avatar-file">
-                <img id="avatar-preview" src="/avatars/orbit.svg" alt="Aperçu de l’avatar sélectionné">
-                <span class="avatar-upload-badge" aria-hidden="true">+</span>
-                <input id="avatar-file" name="avatar" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Importer une photo depuis la galerie">
-              </label>
-              <div class="avatar-options" role="group" aria-label="Avatars proposés">
-                <label class="avatar-option" title="Orbit"><input type="radio" name="avatarChoice" value="orbit" aria-label="Orbit" checked><img src="/avatars/orbit.svg" alt=""></label>
-                <label class="avatar-option" title="Wave"><input type="radio" name="avatarChoice" value="wave" aria-label="Wave"><img src="/avatars/wave.svg" alt=""></label>
-                <label class="avatar-option" title="Star"><input type="radio" name="avatarChoice" value="star" aria-label="Star"><img src="/avatars/star.svg" alt=""></label>
-                <label class="avatar-option" title="Mic"><input type="radio" name="avatarChoice" value="mic" aria-label="Mic"><img src="/avatars/mic.svg" alt=""></label>
-                <label class="avatar-option" title="Spark"><input type="radio" name="avatarChoice" value="spark" aria-label="Spark"><img src="/avatars/spark.svg" alt=""></label>
-              </div>
-            </div>
-            <p class="avatar-help">Appuie sur + pour importer une image PNG, JPG ou WEBP (5 Mo max.).</p>
-          </fieldset>
 
           <fieldset class="preference-fieldset">
             <legend>Qu’est-ce que tu veux préparer ? <span class="field-hint">Optionnel</span></legend>
